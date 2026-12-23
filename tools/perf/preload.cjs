@@ -22,7 +22,10 @@ window.flowHealth = { phone: () => Promise.resolve(window.__phone || null),
 if (process.argv.includes("--flow-files")) {
   window.__opened = [];
   Object.assign(window.flowHealth, { where: () => "", open: (to) => { window.__opened.push(["open", to]); return Promise.resolve({ ok: true }); },
-    reveal: (to) => { window.__opened.push(["reveal", to]); return Promise.resolve({ ok: true }); } });
+    reveal: (to) => { window.__opened.push(["reveal", to]); return Promise.resolve({ ok: true }); },
+    // Open in …: two made-up apps, an open in one only written down
+    apps: (to) => { window.__opened.push(["apps", to]); return Promise.resolve({ apps: [{ path: "/System/Applications/Preview.app", name: "Preview", icon: "", def: true }, { path: "/Applications/PdfCraft.app", name: "PdfCraft", icon: "", def: false }] }); },
+    openWith: (to, app) => { window.__opened.push(["with", to, app]); return Promise.resolve({ ok: true }); } });
 }
 const P = (window.__perf = { frames: [], marks: [], warmed: [] });
 // layout shifts (23 October 2026, the jumps hunt): every time something on the page moved because something else

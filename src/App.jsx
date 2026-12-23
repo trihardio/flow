@@ -535,6 +535,23 @@ const BkTip = ({ name, say }) => <span className="bk-tip"><b>{name}</b>{say}</sp
    and when it is cleared it stays FOOT_OUT_MS longer to fade out where it stands instead of vanishing (22 October
    2026). `show(leaving, last)` draws it; `last` is the value it had, for a note that is fading out. */
 const FOOT_OUT_MS = 260;
+/* A box glides to its new height instead of jumping (10 November 2026, the finance day panel; his words: "add animation when
+   No expenses recorded for this day. text appears and disappears cause right now the ui is jumping all over the place").
+   Called as React has laid out the change, before it is drawn: from `was` (the height last seen, kept by a
+   ResizeObserver; mid-glide, where it stands) to the height its content now asks. Cut top and bottom while it glides
+   (.glide-clip), so what grows doesn't spill over what is under it. Not from or to nothing (a fold opening or shutting
+   has its own), not with reduced motion */
+const glideBox = (box, was) => {
+  if (!box || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const run = box.getAnimations().filter((a) => a.id === "glide"), from = run.length ? box.offsetHeight : was;
+  run.forEach((a) => a.cancel());
+  const to = box.offsetHeight;
+  if (!from || !to || Math.abs(from - to) < 1) { if (run.length) box.classList.remove("glide-clip"); return; }
+  box.classList.add("glide-clip");
+  const a = box.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 300, easing: "cubic-bezier(0.22,1,0.36,1)", id: "glide" });
+  a.onfinish = () => box.classList.remove("glide-clip");
+  warm.moved = performance.now() + 300;
+};
 const Linger = ({ on, show }) => {
   const [last, setLast] = useState(on);
   useEffect(() => {
@@ -1464,7 +1481,8 @@ const UndoNote = memo(function UndoNote() {
    and is easy to use"). Where a button's action goes when the button does (he chose all four): the command bar, a
    right-click menu, tools shown on hover, shortcuts.
    The right-click menu: one for the whole app (CtxMenu, at the root). What is right-clicked hands its actions to
-   openCtx(e, items): { icon, text, key?, danger?, off?, run }, or null for a line between. It stands at the pointer, inside
+   openCtx(e, items): { icon, text, key?, danger?, off?, run } (img: a picture in the symbol's place; { head, text }: a heading),
+   or null for a line between. It stands at the pointer, inside
    the window; ↑ ↓ and Enter walk it; Esc, a press elsewhere, the wheel or the window losing focus shut it. Over the live
    page with nothing dimmed: .lg-float, the liquid glass slider's pane. Its keys are read before any pop-up's (the
    listener is the first the page has), so Esc in a menu over a pop-up shuts only the menu */
@@ -1512,9 +1530,9 @@ const CtxMenu = memo(function CtxMenu() {
   if (!m) return null;
   return createPortal(
     <div ref={box} className="ctx glass lg-float" role="menu" style={{ left: m.x, top: m.y }} onContextMenu={(e) => e.preventDefault()}>
-      {m.items.map((it, i) => (it === null ? <i key={`l${i}`} className="ctx-line" /> : (
+      {m.items.map((it, i) => (it === null ? <i key={`l${i}`} className="ctx-line" /> : it.head ? <div key={`h${i}`} className="ctx-head">{it.text}</div> : (
         <button key={i} role="menuitem" className={`ctx-it${it.danger ? " danger" : ""}`} disabled={!!it.off} onClick={() => { setM(null); it.run(); }}>
-          <span className="msym" aria-hidden="true">{it.icon || ""}</span><span className="ctx-t">{it.text}</span>{it.key && <kbd>{kbTx(it.key)}</kbd>}
+          {it.img ? <img className="ctx-img" src={it.img} alt="" aria-hidden="true" /> : <span className="msym" aria-hidden="true">{it.icon || ""}</span>}<span className="ctx-t">{it.text}</span>{it.key && <kbd>{kbTx(it.key)}</kbd>}
         </button>
       )))}
     </div>, document.body);
@@ -3987,6 +4005,182 @@ const QlDate = ({ back, open, onOpen, onPick }) => {
     </span>
   );
 };
+/* Expenses read off a picture (10 November 2026, his words: "make a picture ai for the expenses in finance app. make sure
+   this ai can read how much i spent, and disregard useless information … make sure it auto enters the price amount, and i
+   can enter description and sub desc manually", with a picture of his bank's list of card payments). The Mac's own text
+   reading gives the words (window.flowHealth.ocr: Vision, on the Mac, offline, as Health's readers); these rules turn
+   them into amounts. There is no model to train: his picture is the test (tools/ocr/fixtures/fin-bank-list.json: its
+   layout, with made-up shops, amounts and card number).
+   An amount is a line of a currency and a figure ("MYR 29.00", "Rp 25.000", "IDR 1,250,000.00"). What stands over it in
+   its column says what it was: "DB …" money out, "KR …" / "CR …" money back (not spending: shown, never added). Left of
+   it stands its date ("09", "Nov", "2026" as three lines, or one) or PEND, not booked yet: no date, today's until he says.
+   The shop is what is left of those words without the bank's own (INTERCHANGE TRN MASTERCARD DBT, the card's number). A
+   payment cut off at the picture's foot has no amount line and is left out, as are the clock, the headings and notices.
+   His e-wallet's list (19 December 2026) has the shop left of the amount on the same line, an arrow after the amount
+   ("RM16.00 >") and the date as a heading over the day's payments. Its "Top-up from …" is his own money moved: left out.
+   A picture with no such line but a "Total" (a receipt) gives that one figure, in the app's currency (cur: null). */
+const FIN_SHOT_AMT = /^(MYR|RM|IDR|Rp|USD|SGD|EUR|GBP|AUD|JPY|THB|US\$|S\$|\$)\.?\s*[-−]?\s*(\d[\d.,]*)\s*(CR|DB|DR)?$/i;
+const FIN_SHOT_AMT2 = /^[-−]?(\d[\d.,]*)\s*(MYR|RM|IDR|USD|SGD|EUR|GBP|AUD|JPY|THB)$/i;
+const FIN_SHOT_TOPUP = /^top[\s-]*up\s+from\b/i;
+const FIN_SHOT_CUR = { rm: "MYR", rp: "IDR", $: "USD", us$: "USD", s$: "SGD" };
+const FIN_SHOT_MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, mei: 4, jun: 5, jul: 6, aug: 7, agu: 7, ags: 7, sep: 8, oct: 9, okt: 9, nov: 10, dec: 11, des: 11 };
+// a figure as a bank writes it: two kinds of mark, the last is the decimal one (1,250,000.00 · 1.250.000,00); one mark
+// once is a decimal unless three digits follow it (29.00 · 2.60, but 25.000 and 25,000 are thousands)
+const finShotNum = (raw) => {
+  const t = String(raw).replace(/[.,]+$/, ""), seps = t.match(/[.,]/g) || [];
+  if (!seps.length) return +t || 0;
+  const at = Math.max(t.lastIndexOf("."), t.lastIndexOf(",")), dec = new Set(seps).size > 1 || (seps.length === 1 && t.length - 1 - at !== 3);
+  const v = dec ? +`${t.slice(0, at).replace(/[.,]/g, "")}.${t.slice(at + 1)}` : +t.replace(/[.,]/g, "");
+  return Number.isFinite(v) ? v : 0;
+};
+// "09 Nov 2026" · "9 Nov" · "09/11/2026" as a day's key; a date with no year is this year's, or last year's when that is still to come
+const finShotDay = (text, now) => {
+  const t = String(text).trim();
+  let m = /^(\d{1,2})[\s.-]*([A-Za-z]{3,9})[\s.,-]*(\d{4})?$/.exec(t), d, mo, y;
+  if (m && FIN_SHOT_MON[m[2].slice(0, 3).toLowerCase()] !== undefined) { d = +m[1]; mo = FIN_SHOT_MON[m[2].slice(0, 3).toLowerCase()]; y = m[3]; }
+  else if ((m = /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?$/.exec(t))) { d = +m[1]; mo = +m[2] - 1; y = m[3]; }
+  else return null;
+  const dt = new Date(y ? +y : now.getFullYear(), mo, d);
+  if (dt.getMonth() !== mo || dt.getDate() !== d) return null;
+  if (!y && dt - now > 2 * 864e5) dt.setFullYear(dt.getFullYear() - 1);
+  return keyOf(dt.getFullYear(), dt.getMonth(), dt.getDate());
+};
+// the shop out of a payment's words: the bank's own words and the card's number go, capitals are calmed (KK Mart BS3)
+const finShotWho = (text) => String(text).replace(/^(DB|KR|CR|DR)\s+/i, "").replace(/\b(INTERCHANGE|TRN|TRX|MASTERCARD|VISA|DBT|DEBIT|DEBET|KARTU)\b/gi, " ")
+  .replace(/\b\d{4}[\s*xX•·-]{2,}\d{2,4}\b|\b\d{8,}\b(\/\w{1,3})?/g, " ").replace(/\s{2,}/g, " ").trim().slice(0, 60).split(" ").filter(Boolean)
+  .map((w) => (/\d/.test(w) || w.length <= 2 ? w.toUpperCase() : w.split("-").map((q) => q.charAt(0).toUpperCase() + q.slice(1).toLowerCase()).join("-"))).join(" ");
+// lines: what the Mac's reading gives ({ t, x, y, w, h }, as shares of the picture). → [{ amount, cur, day, pend, who, credit }], top to bottom
+const finReadShot = (lines, now = new Date()) => {
+  const ls = (lines || []).map((o) => ({ ...o, t: String(o.t || "").replace(/[\s>›]+$/, "").trim() })).filter((o) => o.t).sort((a, b) => a.y - b.y);
+  const amts = [];
+  for (const o of ls) {
+    const m = FIN_SHOT_AMT.exec(o.t), m2 = m ? null : FIN_SHOT_AMT2.exec(o.t);
+    if (!m && !m2) continue;
+    const v = finShotNum(m ? m[2] : m2[1]), c = (m ? m[1] : m2[2]).toLowerCase();
+    if (v > 0) amts.push({ o, v, cur: FIN_SHOT_CUR[c] || c.toUpperCase(), credit: !!(m && /^cr$/i.test(m[3] || "")) });
+  }
+  const heads = ls.filter((o) => finShotDay(o.t, now));       // a date on a line of its own: the payments under it are that day's
+  const out = amts.map((a, i) => {
+    const prev = amts[i - 1], top = Math.max(prev ? prev.o.y + prev.o.h * 0.5 : 0, a.o.y - a.o.h * 5.5);
+    const words = ls.filter((o) => o !== a.o && o.y >= top && o.y < a.o.y - a.o.h * 0.3 && o.x >= a.o.x - 0.03 && !FIN_SHOT_AMT.test(o.t));
+    const y0 = (words.length ? words[0].y : a.o.y - a.o.h) - a.o.h * 0.3, y1 = a.o.y + a.o.h * 1.3;
+    const side = ls.filter((o) => o.x + o.w < a.o.x && o.y + o.h / 2 >= y0 && o.y + o.h / 2 <= y1).map((o) => o.t).join(" ");
+    // words on the amount's own line, left of it, are the shop (a date's or PEND is not); else it stands over the amount
+    const mid = a.o.y + a.o.h / 2, beside = ls.filter((o) => o.x + o.w < a.o.x && Math.abs(o.y + o.h / 2 - mid) < a.o.h * 0.6 && /[a-z]{2}/i.test(o.t)
+      && !/^pend(ing)?$/i.test(o.t) && FIN_SHOT_MON[o.t.toLowerCase()] === undefined && !finShotDay(o.t, now)).sort((p, q) => p.x - q.x);
+    const text = (beside.length ? beside : words).map((o) => o.t).join(" "), pend = /\bpend(ing)?\b/i.test(side);
+    if (FIN_SHOT_TOPUP.test(text)) return null;
+    const head = heads.filter((o) => o.y < a.o.y).pop();
+    return { amount: a.v, cur: a.cur, day: pend ? null : finShotDay(side, now) || (head ? finShotDay(head.t, now) : null), pend, who: finShotWho(text),
+             credit: a.credit || /^(KR|CR|CREDIT|KREDIT)\b/i.test(text) };
+  }).filter(Boolean);
+  if (amts.length) return out;
+  // a receipt: the figure beside (or in) its last "Total", "Grand total" first
+  const tot = ls.filter((o) => /\b(grand\s*total|total|jumlah|amount\s*due)\b/i.test(o.t) && !/sub\s*-?\s*total|qty|item/i.test(o.t));
+  const line = tot.filter((o) => /grand/i.test(o.t)).pop() || tot.pop();
+  if (!line) return out;
+  const mid = line.y + line.h / 2, row = [line, ...ls.filter((o) => o !== line && o.x > line.x && Math.abs(o.y + o.h / 2 - mid) < line.h * 0.6)].sort((a, b) => b.x - a.x);
+  for (const o of row) {
+    const m = /(\d[\d.,]*)\D*$/.exec(o.t), v = m ? finShotNum(m[1]) : 0;
+    if (v > 0) { out.push({ amount: v, cur: null, day: null, pend: false, who: "", credit: false }); break; }
+  }
+  return out;
+};
+/* What was read, to check before it goes in (FinShotSheet; scan: { busy } · { err } · { found }). A row each: a tick, the
+   amount (read off the picture, in the currency on show: a ringgit amount is the rupiah it is kept as, at the app's rate),
+   the description and the details he types (left empty, the description is the shop's name, which stands in the box as
+   its hint), and the day (a pending one is today's, in gold, his to change). Money back is shown and can't be ticked;
+   one already logged that day at that amount comes unticked; an amount in a currency the app has no rate for comes empty,
+   to type. Enter goes to the next row's description, and adds them all from the last. money: { cur, isMYR, toIDR, show,
+   fmt, fmtLive }; have(day, rupiah): is it logged already */
+const FinShotRows = ({ found, money, have, today, onAdd, onCancel }) => {
+  const box = useRef(null);
+  const [rows, setRows] = useState(() => found.map((r, i) => {
+    const known = r.cur === null || r.cur === "IDR" || r.cur === "MYR";
+    const idr = r.cur === "MYR" || (r.cur === null && money.isMYR) ? Math.round(r.amount * MYR_RATE) : Math.round(r.amount);
+    const amt = !known ? "" : !money.isMYR ? idr.toLocaleString("id-ID") : r.cur === "IDR" ? money.show(idr) : r.amount.toFixed(2);
+    const day = r.day || today, had = known && !r.credit && have(day, idr);
+    return { key: i, amt, desc: "", note: "", day, who: r.who, pend: r.pend, credit: r.credit, read: `${r.cur || money.cur} ${r.amount.toLocaleString("en-US", { minimumFractionDigits: r.cur === "IDR" ? 0 : 2 })}`,
+             on: known && !r.credit && !had, had, odd: !known };
+  }));
+  const set = (i, q) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...q } : r)));
+  const ok = (r) => r.on && !r.credit && money.toIDR(r.amt) > 0 && hlDayOk(r.day);
+  const list = rows.filter(ok), n = list.length, total = list.reduce((a, r) => a + money.toIDR(r.amt), 0);
+  const add = () => { if (n) onAdd(list.map((r) => ({ key: r.day, amount: money.toIDR(r.amt), desc: (r.desc.trim() || r.who).slice(0, 80), note: r.note }))); };
+  useEffect(() => { box.current?.querySelector(".fs-row:not(.off) .fs-desc")?.focus({ preventScroll: true }); }, []);
+  const enter = (i) => (e) => {
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    const j = rows.findIndex((r, k) => k > i && r.on && !r.credit);
+    if (j < 0) add(); else box.current?.querySelectorAll(".fs-row")[j]?.querySelector(".fs-desc")?.focus();
+  };
+  const paid = rows.filter((r) => !r.credit).length;
+  return (
+    <>
+      <div className="fs-head">
+        <span className="msym ic" aria-hidden="true">document_scanner</span>
+        <b>{paid === 1 ? "1 payment" : `${paid} payments`} found in the picture</b>
+        <small>The amounts were read off it. Name each one, or leave a name empty to keep the shop's.</small>
+      </div>
+      <div className="fs-cols" aria-hidden="true"><span /><span>Amount</span><span>Description</span><span>Details</span><span>Day</span></div>
+      <div className="fs-rows" ref={box}>
+        {rows.map((r, i) => (
+          <div key={r.key} className={`fs-row${r.on ? "" : " off"}`} style={{ "--i": Math.min(i, 12) }}>
+            <button className={`hl-scan-tick${r.on ? " on" : ""}`} disabled={r.credit} onClick={() => set(i, { on: !r.on })}
+                    aria-label={r.credit ? "Money back: not an expense" : r.on ? "Leave this one out" : "Put this one in"} title={r.had ? "Already logged on that day at this amount" : undefined}>
+              <svg viewBox="0 0 24 24"><path d="M6 12.5 L10.2 16.5 L18 8" /></svg>
+            </button>
+            {r.credit ? (
+              <span className="fs-back"><span className="msym" aria-hidden="true">undo</span><span>Money back, not spending</span><i>{r.who}</i><b>{r.read}</b></span>
+            ) : (
+              <>
+                <span className="fs-amt"><i>{money.cur}</i>
+                  <input className="jr-in" value={r.amt} inputMode={money.isMYR ? "decimal" : "numeric"} placeholder={r.odd ? r.read : "0"} aria-label={`Amount (${money.cur})`}
+                         title={r.odd ? `Read as ${r.read}: type what it came to in ${money.cur}` : `Read as ${r.read}`}
+                         onChange={(e) => set(i, { amt: sanitizeAmount(e.target.value, money.isMYR), on: true })} onKeyDown={enter(i)} /></span>
+                <input className="jr-in fs-desc" value={r.desc} maxLength={80} placeholder={r.who || "Description"} aria-label="Description" title={r.who ? `The picture says: ${r.who}` : undefined}
+                       onChange={(e) => set(i, { desc: e.target.value })} onKeyDown={enter(i)} />
+                <input className="jr-in" value={r.note} maxLength={NOTE_MAX} placeholder="Details" aria-label="Details" onChange={(e) => set(i, { note: e.target.value })} onKeyDown={enter(i)} />
+                <input className={`jr-in fs-day${r.pend ? " pend" : ""}`} type="date" value={r.day} aria-label="Day" title={r.pend ? "Pending at the bank, so it has no date yet: today's until you change it" : undefined}
+                       onChange={(e) => set(i, { day: e.target.value, pend: false })} />
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="fs-foot">
+        <span className="fs-sum">{n ? <><b><CountNum value={total} duration={420} render={(v, busy, span) => `${money.cur} ${money.fmtLive(v, busy, span)}`} /></b> in {n === 1 ? "1 expense" : `${n} expenses`}</> : "Nothing ticked"}</span>
+        <button className="bk-btn" onClick={onCancel}>Cancel</button>
+        <button className="tcfg-go" disabled={!n} onClick={add}><span className="msym" style={{ fontSize: 18 }} aria-hidden="true">check</span>{n === 1 ? "Add 1 expense" : `Add ${n} expenses`}</button>
+      </div>
+    </>
+  );
+};
+const FinShotSheet = ({ scan, money, have, today, onAdd, onClose }) => {
+  const [closing, setClosing] = useState(false);
+  const shut = useRef(null);
+  shut.current = () => { if (closing) return; setClosing(true); setTimeout(onClose, 220); };
+  useEffect(() => {
+    // no key reaches the panels behind while it is open; Esc shuts it; keys typed in its own boxes reach them
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.stopImmediatePropagation(); shut.current(); }
+      else if (!(e.target.closest && e.target.closest(".fs-modal"))) e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+  return (
+    <div style={{ ...S.backdrop, zIndex: 70, animation: closing ? "fadeOut .22s ease both" : "fadeIn .22s ease backwards" }} onClick={() => shut.current()}>
+      <div role="dialog" aria-modal="true" aria-label="Expenses from a picture" className="glass tcfg-modal fs-modal" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
+           style={{ animation: closing ? "modalPopOut .23s var(--ease-soft) both" : "modalPop .42s var(--ease) backwards" }}>
+        {scan.found ? <FinShotRows found={scan.found} money={money} have={have} today={today} onAdd={(list) => { onAdd(list); shut.current(); }} onCancel={() => shut.current()} />
+          : scan.err ? <div className="fs-say" role="alert"><span className="msym" aria-hidden="true">image_not_supported</span><span>{scan.err}</span><button className="bk-btn" onClick={() => shut.current()}>Close</button></div>
+          : <div className="fs-say" role="status"><span className="msym fs-spin" aria-hidden="true">progress_activity</span><span>Reading the picture…</span></div>}
+      </div>
+    </div>
+  );
+};
+
 const QuickLog = memo(({ api, cur, isMYR, seed = "", onClose, plain }) => {
   const [text, setText] = useState(seed);
   const [incOn, setIncOn] = useState(false);          // Tab: income, whatever the line says
@@ -4087,7 +4281,7 @@ const QuickLog = memo(({ api, cur, isMYR, seed = "", onClose, plain }) => {
           <span>Today <b>{fmt(day.spent)}</b> of {fmt(day.limit)}{" · "}
             <b style={{ color: left >= 0 ? "#8fd7a4" : "#ff8d97" }}>{left >= 0 ? `${fmt(left)} left` : `${fmt(-left)} over`}</b></span>
           {done ? <span key={done.id} className={`ql-done${done.inc ? " inc" : ""}`}><span className="msym">check</span>{done.text}</span>
-            : <span className="ql-hint">Tab {inc ? "outcome" : "income"} · ↓ details · Esc close</span>}
+            : <span className="ql-hint">Tab {inc ? "outcome" : "income"} · ↓ details{HL_OCR_OK && !plain ? " · ⌘V a screenshot" : ""} · Esc close</span>}
         </div>
       </div>
     </div>
@@ -18403,7 +18597,7 @@ const HlWeek = memo(({ classes, lib, mine = null, cols = [], notes = {}, asg = [
       <div className={`hl-hint${form ? " off" : ""}`} aria-hidden={!!form}>Press an empty hour to add a class or an event, one to change it, or drag it to another day or time. Double-click one for its notes, right-click for more{HL_OCR_OK ? ", or drop a picture of your timetable to read it" : ""}.</div>
       {nt && (() => {
         const c = classes.find((o) => o.id === nt.c.id) || nt.c;
-        return <HlClsNotes key={c.id} cls={c} k={nt.k} notes={notes[hlNoteKey(c.name)]} api={api} onClose={() => setNt(null)}
+        return <HlClsNotes key={c.id} cls={c} k={nt.k} notes={notes[hlNoteKey(c.name)]} asg={asg} api={api} onClose={() => setNt(null)}
                            onEdit={() => { setNt(null); openCls(c); }} />;
       })()}
       {all && <HlClsAll classes={classes} lib={lib} mine={mine} cols={cols} notes={notes} asg={asg} api={api} onClose={() => setAll(false)} />}
@@ -18584,6 +18778,43 @@ const HlReveal = ({ it, on, cls = "hl-nt-rv" }) => (HL_REVEAL_OK && it.file ? (
     <span className="msym" aria-hidden="true">folder_open</span>
   </button>
 ) : null);
+/* "Open in …" (10 November 2026, his words, pointing at a kept file's open symbol: "when pressing this button give me options
+   to open in ... (eg preview, or pdfcraft, or adobe acrobat, or microsoft word, etc). make sure the app exists in my mac and
+   can be opened in said app"): the apps this Mac opens the file with (noteApps in main.cjs: what the Mac's own list of apps
+   says, as Finder's Open With does), its default first, in the app's menu under the button, each with its icon; one pressed
+   opens the file there. An app that isn't on the Mac, or can't open that kind of file, is never listed. Asked as the pointer
+   comes onto the button, so the press finds the list ready. On a class's kept files and an assignment's */
+const HL_WITH_OK = HL_FILE_OK && !!window.flowHealth.apps;
+const hlApps = new Map();        // a file → its asking, for a minute
+const hlAppsOf = (file) => {
+  let p = hlApps.get(file);
+  if (!p) { p = window.flowHealth.apps(file).catch(() => null); hlApps.set(file, p); setTimeout(() => hlApps.delete(file), 60000); }
+  return p;
+};
+const HlOpenWith = ({ it, tell, api }) => {
+  if (!HL_WITH_OK || !it.file) return null;
+  const press = async (e) => {
+    const b = e.currentTarget.getBoundingClientRect(), at = { clientX: b.left, clientY: b.bottom + 6, preventDefault() {}, stopPropagation() {} };
+    const r = await hlAppsOf(it.file);
+    if (r && r.moved && api) { api.current.fileMoved(it.file, r.moved); tell(`${it.t || "That file"} was moved: found it in ${hlWhere(r.moved)}`); }
+    if (r && r.gone) { tell(`${it.t || "That file"} isn't there any more: it was moved or deleted`); return; }
+    if (!r || !r.apps) { tell("The Mac couldn't say which apps open that file"); return; }
+    if (!r.apps.length) { tell("No app on this Mac opens that kind of file"); return; }
+    const file = r.moved || it.file;
+    openCtx(at, [{ head: true, text: "Open in" }, ...r.apps.map((a) => ({ img: a.icon || undefined, icon: "apps", text: a.def ? `${a.name} (default)` : a.name,
+      run: async () => {
+        let q = null;
+        try { q = await window.flowHealth.openWith(file, a.path); } catch (err) { q = null; }
+        if (!q || !q.ok) tell(q && q.gone ? `${it.t || "That file"} isn't there any more: it was moved or deleted` : `${it.t || "That file"} couldn't be opened in ${a.name}`);
+      } }))]);
+  };
+  return (
+    <button className="hl-nt-rv hl-nt-with" aria-label={`Open ${it.t || "it"} in…`} title="Open in… (the apps on this Mac that open it)" aria-haspopup="menu"
+            onPointerEnter={() => hlAppsOf(it.file)} onFocus={() => hlAppsOf(it.file)} onClick={press}>
+      <span className="msym" aria-hidden="true">open_in_new</span>
+    </button>
+  );
+};
 const HlLesItem = ({ it, nkey, lid, api, onOpen, onReveal }) => {
   const [about, setAbout] = useState(it.about || "");
   const now = useRef(about), was = useRef(it.about || "");
@@ -18638,6 +18869,12 @@ const RT_HL_CSS = RT_HLS.slice(1).map(([k, , dk, lt], i) => `.rt-ed [style*="rgb
         .rt-sw[data-h="${k}"] { background: light-dark(${dk}, ${lt}); }`).join("\n        ");
 const RT_BULS = [["disc", "Filled circle", "●"], ["dash", "Dash", "–"], ["ring", "Hollow circle", "○"]];
 const RT_BUL_RE = /^\s*[-*•●○◦▪–]\s+/;
+// numbered points (11 November 2026, his words: "make me be able to place 1. 2. 3. etc just like a dot point, make it auto
+// appear, and when used expand the text layout gap vertically by a little bit so i can differentiate one point with another"):
+// "1. " (or "1) ", any number to 999) begins a numbered list as the dot points' "- " does, typed or pasted; Enter brings the
+// next number (the engine's own <ol>), an empty one ends the list. Kept as <ol> (start when it isn't 1). The points of both
+// kinds of list stand a little apart (.rt-ed li + li)
+const RT_NUM_RE = /^\s*(\d{1,3})[.)]\s+/;
 const rtEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const rtFromText = (t) => rtEsc(t || "").replace(/\n/g, "<br>");
 // only <b> <i> <u> <span data-c> <div> <br>; anything else gives its words only
@@ -18658,7 +18895,8 @@ const rtClean = (html) => {
       const hm = /background(?:-color)?\s*:\s*(?:rgb\(\s*10\s*,\s*12\s*,\s*(\d+)\s*\)|#0a0c([0-9a-f]{2}))/i.exec(st), hi = hm ? (hm[1] != null ? +hm[1] : parseInt(hm[2], 16)) : 0;
       if (hi >= 1 && hi < RT_HLS.length) w = `<span style="background-color: rgb(10, 12, ${hi})">${w}</span>`;
       if (tag === "li") { out += `<li>${w || "<br>"}</li>`; continue; }
-      if (tag === "ul" || tag === "ol") { const b = c.getAttribute("data-b"); out += `<ul data-b="${RT_BULS.some((q) => q[0] === b) ? b : "disc"}">${w}</ul>`; continue; }
+      if (tag === "ol") { const st = parseInt(c.getAttribute("start"), 10); out += `<ol${st > 1 && st < 1000 ? ` start="${st}"` : ""}>${w}</ol>`; continue; }
+      if (tag === "ul") { const b = c.getAttribute("data-b"); out += `<ul data-b="${RT_BULS.some((q) => q[0] === b) ? b : "disc"}">${w}</ul>`; continue; }
       if (tag === "u" || /text-decoration[^;]*underline/i.test(st)) w = `<u>${w}</u>`;
       if (tag === "i" || tag === "em" || /font-style:\s*italic/i.test(st)) w = `<i>${w}</i>`;
       if (tag === "b" || tag === "strong" || /font-weight:\s*(bold|[6-9]00)/i.test(st)) w = `<b>${w}</b>`;
@@ -18677,7 +18915,7 @@ const RichBox = ({ html, text, label, placeholder, onType, onLeave, cls = "", on
   const [on, setOn] = useState({}), [pal, setPal] = useState(""), [last, setLast] = useState("red"), [lastH, setLastH] = useState("yellow"), [bul, setBul] = useState("disc");
   useLayoutEffect(() => { ed.current.innerHTML = html ? rtClean(html) : rtFromText(text); }, []);
   const tell = () => { const e = ed.current; if (e.innerText.trim() === "" && !e.querySelector("li")) e.innerHTML = ""; onType(e.innerHTML, e.innerText.replace(/\n$/, "")); };
-  const state = () => { try { setOn({ b: document.queryCommandState("bold"), i: document.queryCommandState("italic"), u: document.queryCommandState("underline"), l: document.queryCommandState("insertUnorderedList") }); } catch (e) { /* not in the box */ } };
+  const state = () => { try { setOn({ b: document.queryCommandState("bold"), i: document.queryCommandState("italic"), u: document.queryCommandState("underline"), l: document.queryCommandState("insertUnorderedList"), n: document.queryCommandState("insertOrderedList") }); } catch (e) { /* not in the box */ } };
   useEffect(() => {
     const f = () => { if (ed.current && ed.current.contains(document.getSelection().anchorNode)) state(); };
     document.addEventListener("selectionchange", f);
@@ -18718,10 +18956,18 @@ const RichBox = ({ html, text, label, placeholder, onType, onLeave, cls = "", on
     const n = curUl();
     if (n) { n.setAttribute("data-b", k || bul); tell(); }
   };
-  // "- " (or "* ", "• ") at the start of a line starts a list, as Word's AutoFormat does; true when it did
+  // the numbering button puts the line in a numbered list, or takes it out of one; from = the first number (the typed "3. ")
+  const numbers = (from) => {
+    cmd("insertOrderedList");
+    const s = document.getSelection(), a = s && s.anchorNode, o = a && (a.nodeType === 3 ? a.parentNode : a).closest ? (a.nodeType === 3 ? a.parentNode : a).closest("ol") : null;
+    if (o && ed.current.contains(o) && from > 1) { o.setAttribute("start", String(from)); tell(); }
+  };
+  // "- " (or "* ", "• ") at the start of a line starts a list, as Word's AutoFormat does, and "1. " (or "1) ") a numbered
+  // one; true when it did
   const autoBullet = () => {
     const s = document.getSelection(), t = s && s.anchorNode;
-    if (!s.isCollapsed || !t || t.nodeType !== 3 || s.anchorOffset !== 1 || !/^[-*•]/.test(t.data) || !ed.current.contains(t) || t.parentNode.closest("li")) return false;
+    const lead = t && t.nodeType === 3 ? t.data.slice(0, s.anchorOffset) : "", num = /^(\d{1,3})[.)]$/.exec(lead);
+    if (!s.isCollapsed || !t || t.nodeType !== 3 || !(/^[-*•]$/.test(lead) || num) || !ed.current.contains(t) || t.parentNode.closest("li")) return false;
     for (let n = t; ;) {          // nothing before it on its line
       const p = n.previousSibling;
       if (p) { if (p.nodeName === "BR") break; if (p.nodeType === 3 && !p.data) { n = p; continue; } return false; }
@@ -18730,9 +18976,9 @@ const RichBox = ({ html, text, label, placeholder, onType, onLeave, cls = "", on
       n = up;
     }
     const r = document.createRange();
-    r.setStart(t, 0); r.setEnd(t, 1); s.removeAllRanges(); s.addRange(r);
+    r.setStart(t, 0); r.setEnd(t, lead.length); s.removeAllRanges(); s.addRange(r);
     document.execCommand("delete");
-    bullets(bul);
+    if (num) numbers(+num[1]); else bullets(bul);
     return true;
   };
   // a paste comes in as plain words; its lines begun with "- ", "• "… come in as a list (in a list already, as its lines)
@@ -18741,16 +18987,18 @@ const RichBox = ({ html, text, label, placeholder, onType, onLeave, cls = "", on
     const t = e.clipboardData.getData("text/plain");
     if (!t) return;
     const ls = t.replace(/\r?\n$/, "").split(/\r?\n/);
-    if (!ls.some((l) => RT_BUL_RE.test(l))) document.execCommand("insertText", false, t);
-    else if (curUl()) document.execCommand("insertText", false, ls.map((l) => l.replace(RT_BUL_RE, "")).join("\n"));
+    const inList = (() => { const s = document.getSelection(), a = s && s.anchorNode, n = a && (a.nodeType === 3 ? a.parentNode : a); return !!(n && n.closest && n.closest("li") && ed.current.contains(n)); })();
+    if (!ls.some((l) => RT_BUL_RE.test(l) || RT_NUM_RE.test(l))) document.execCommand("insertText", false, t);
+    else if (inList) document.execCommand("insertText", false, ls.map((l) => l.replace(RT_BUL_RE, "").replace(RT_NUM_RE, "")).join("\n"));
     else {
-      let h = "", inL = false;
+      // each run of "- " lines a dot list, each run of "1. " lines a numbered one (from its first number)
+      let h = "", inL = "";
       for (const l of ls) {
-        const b = RT_BUL_RE.test(l);
-        if (b !== inL) { h += b ? `<ul data-b="${bul}">` : "</ul>"; inL = b; }
-        h += b ? `<li>${rtEsc(l.replace(RT_BUL_RE, "")) || "<br>"}</li>` : `<div>${rtEsc(l) || "<br>"}</div>`;
+        const nm = RT_NUM_RE.exec(l), b = RT_BUL_RE.test(l) ? "ul" : nm ? "ol" : "";
+        if (b !== inL) { h += (inL ? `</${inL}>` : "") + (b === "ul" ? `<ul data-b="${bul}">` : b === "ol" ? `<ol${+nm[1] > 1 ? ` start="${+nm[1]}"` : ""}>` : ""); inL = b; }
+        h += b ? `<li>${rtEsc(l.replace(b === "ul" ? RT_BUL_RE : RT_NUM_RE, "")) || "<br>"}</li>` : `<div>${rtEsc(l) || "<br>"}</div>`;
       }
-      document.execCommand("insertHTML", false, h + (inL ? "</ul>" : ""));
+      document.execCommand("insertHTML", false, h + (inL ? `</${inL}>` : ""));
     }
     if (onPasteText) onPasteText(t);
   };
@@ -18814,6 +19062,9 @@ const RichBox = ({ html, text, label, placeholder, onType, onLeave, cls = "", on
             </div>
           )}
         </span>
+        <button className={`rt-btn rt-bl${on.n ? " on" : ""}`} aria-pressed={!!on.n} title={'Numbering (or start a line with "1. ")'} aria-label="Numbering" onClick={() => numbers(1)}>
+          <span className="msym" aria-hidden="true">format_list_numbered</span>
+        </button>
         <span className="rt-sep" />
         <button className="rt-btn" title="Clear All Formatting" aria-label="Clear all formatting" onClick={() => { cmd("removeFormat"); }}><span className="msym" aria-hidden="true">format_clear</span></button>
       </div>
@@ -18885,7 +19136,7 @@ const HlLesson = ({ cls, nkey, lesson, idx, api, lineBox, onOpen, onReveal, say,
     </>
   );
 };
-const HlClsNotes = ({ cls, k, notes, api, onClose, onEdit }) => {
+const HlClsNotes = ({ cls, k, notes, asg = [], api, onClose, onEdit }) => {
   useClock12();
   const key = hlNoteKey(cls.name), n = notes || { about: "", items: [] }, lessons = n.lessons || [];
   // the lesson open (its id); it always opens on the class itself, the block's date's lesson only outlined in the list (4 November 2026: going straight into Week 1 was unwanted)
@@ -18929,6 +19180,7 @@ const HlClsNotes = ({ cls, k, notes, api, onClose, onEdit }) => {
   const [line, setLine] = useState("");
   const [say, setSay] = useState("");
   const [over, setOver] = useState(false);
+  const [asgOn, setAsgOn] = useState(false);       // the class's assignments dropped down
   const aboutRef = useRef(about), sayT = useRef(0), fileIn = useRef(null);
   aboutRef.current = about;
   // his words are kept as he leaves the box, and as the pop-up shuts
@@ -18999,8 +19251,9 @@ const HlClsNotes = ({ cls, k, notes, api, onClose, onEdit }) => {
         <button className="hl-nt-go" disabled={!go} onClick={() => open(it)} title={it.url || it.file || it.t}>
           <span className="msym" aria-hidden="true">{hlNoteIcon(it)}</span>
           <span className="hl-nt-tx"><b>{it.t || hlNoteName(it.url || "")}</b>{(hlNoteSub(it) || it.k) && <small>{[hlNoteSub(it), it.k ? day(it.k) : ""].filter(Boolean).join(" · ")}</small>}</span>
-          {go && <span className="msym hl-nt-out" aria-hidden="true">{it.file ? "open_in_new" : "north_east"}</span>}
+          {go && !(it.file && HL_WITH_OK) && <span className="msym hl-nt-out" aria-hidden="true">{it.file ? "open_in_new" : "north_east"}</span>}
         </button>
+        <HlOpenWith it={it} tell={tell} api={api} />
         <HlReveal it={it} on={reveal} />
         <button className={`hl-nt-star${it.star ? " on" : ""}`} aria-pressed={!!it.star} aria-label={it.star ? "Not important" : "Important: keep it at the top"}
                 title={it.star ? "Not important" : "Important: keep it at the top"} onClick={() => api.current.noteSet(key, it.id, { star: it.star ? 0 : 1 })}>
@@ -19048,6 +19301,31 @@ const HlClsNotes = ({ cls, k, notes, api, onClose, onEdit }) => {
         <div className="hl-nt-body">
         <RichBox html={n.aboutH} text={n.about} label="About this class" placeholder="About this class: the lecturer, what to bring, how it's marked…"
                  onType={(html, text) => { aboutH.current = html; aboutRef.current = text; setAbout(text); }} onLeave={keepAbout} />
+        {/* the class's assignments, folded under one line (10 November 2026, his words: "add a small assignments section that
+            can be drop down on their respective classes"): how many are to hand in and the next one's day; pressed, they
+            drop down as the Assignments card's rows (HlAsgRow), with one more for this class. One pressed opens it, this shut */}
+        {(() => {
+          const now = Date.now(), mine = asg.filter((a) => hlAsgOf(a, cls.name)).map((a) => ({ a, ms: hlDueMs(a) }));
+          const todo = mine.filter((r) => !r.a.done).sort((p, q) => p.ms - q.ms), gone = mine.filter((r) => r.a.done).sort((p, q) => q.ms - p.ms);
+          const late = todo.filter((r) => r.ms < now).length;
+          const go = (id) => { sh.shut(); setTimeout(() => api.current.asgOpen(id), 200); };
+          const add = () => { const id = api.current.asgNew(); api.current.asgSet(id, { cls: cls.name }); go(id); };
+          return (
+            <div className={`hl-nt-asg${asgOn ? " on" : ""}`}>
+              <button className="hl-nt-asg-h" aria-expanded={asgOn} onClick={() => setAsgOn((v) => !v)}>
+                <span className="msym" aria-hidden="true">assignment</span><b>Assignments</b>
+                <small>{todo.length ? `${todo.length} to hand in${late ? ` · ${late} overdue` : ` · next ${hlNice(todo[0].a.due)}`}` : mine.length ? "All handed in" : "None yet"}</small>
+                <span className={`chev${asgOn ? " up" : ""}`} aria-hidden="true"><Chevron /></span>
+              </button>
+              <div className="hl-nt-asg-f" ref={(el) => { if (el) el.inert = !asgOn; }}>
+                <div><div className="hl-nt-asg-in">
+                  {[...todo, ...gone].slice(0, 8).map((r, i) => <HlAsgRow key={r.a.id} a={r.a} ms={r.ms} i={i} now={now} classes={[cls]} lib={[]} api={api} onOpen={go} />)}
+                  <button className="hl-nt-asg-add" onClick={add}><span className="msym" aria-hidden="true">add</span>New for {hlClsShort(cls.name)}</button>
+                </div></div>
+              </div>
+            </div>
+          );
+        })()}
         <div className="hl-nt-list">
           <div className="hl-nt-grp hl-ls-grp"><span className="msym" aria-hidden="true">folder</span>Lessons</div>
           <div className="hl-ls-grid">
@@ -19659,8 +19937,9 @@ const HlAsg = ({ a, classes, lib, mine, week1, api, onClose }) => {
                 <button className="hl-nt-go" disabled={!go} onClick={() => hlItemOpen(it, tell, api)} title={it.url || it.file || it.t}>
                   <span className="msym" aria-hidden="true">{hlNoteIcon(it)}</span>
                   <span className="hl-nt-tx"><b>{it.t || hlNoteName(it.url || "")}</b>{hlNoteSub(it) && <small>{hlNoteSub(it)}</small>}</span>
-                  {go && <span className="msym hl-nt-out" aria-hidden="true">{it.file ? "open_in_new" : "north_east"}</span>}
+                  {go && !(it.file && HL_WITH_OK) && <span className="msym hl-nt-out" aria-hidden="true">{it.file ? "open_in_new" : "north_east"}</span>}
                 </button>
+                <HlOpenWith it={it} tell={tell} api={api} />
                 <HlReveal it={it} on={(x) => hlReveal(x, tell, api)} />
                 <button className="trash-btn bin-sm" aria-label={`Delete ${it.t || "this"}`} title="Delete (Undo is offered)" onClick={() => api.current.asgItemDel(a.id, it.id)}>
                   <TrashIcon />
@@ -19763,6 +20042,48 @@ const hlReadShotFile = async (f) => {
   return { lines: res.lines };
 };
 // the card: what is overdue, then what is coming up, soonest first; what is done folded away under them
+// is an assignment one of this class's: the same name, or the same course code ("BTW1042" is "BTW1042: Tutorial 10"'s)
+const hlAsgOf = (a, name) => {
+  const k = hlNoteKey(a.cls);
+  if (!k) return false;
+  if (k === hlNoteKey(name)) return true;
+  const x = HL_CODE.exec(a.cls), y = HL_CODE.exec(name);
+  return !!(x && y && x[1].replace(/\s/g, "").toUpperCase() === y[1].replace(/\s/g, "").toUpperCase());
+};
+// an assignment's row (the card's, and a class's own drop-down, 10 November 2026): its tick, its kind, title and class,
+// when it is due and how soon; pressed, it opens (onOpen, else the assignment's own pop-up)
+const HlAsgRow = ({ a, ms, i, now, classes, lib, api, onOpen }) => {
+  const go = (id) => (onOpen ? onOpen(id) : api.current.asgOpen(id));
+  const ds = hlDueSay(ms, now), kind = hlAsgKind(a.kind);
+  return (
+    <div className={`hl-as-row ${a.done ? "done" : ds.lvl}`} style={{ "--c": hlAsgCol(a.cls, classes, lib), animationDelay: `${i * 40}ms` }}
+         onContextMenu={(e) => openCtx(e, [{ icon: "open_in_new", text: "Open", run: () => go(a.id) },
+           { icon: a.done ? "remove_done" : "check", text: a.done ? "Not done" : "Mark done", run: () => api.current.asgSet(a.id, { done: a.done ? 0 : 1 }) }, null,
+           { icon: "delete", text: "Delete", danger: true, run: () => api.current.asgDel(a.id) }])}>
+      <button className={`hl-as-tick${a.done ? " on" : ""}`} aria-pressed={!!a.done} aria-label={a.done ? "Not done" : "Mark done"} title={a.done ? "Not done" : "Mark done"}
+              onClick={() => api.current.asgSet(a.id, { done: a.done ? 0 : 1 })}>
+        <span className="msym" aria-hidden="true">check</span>
+      </button>
+      <button className="hl-as-go" onClick={() => go(a.id)}>
+        <span className="msym hl-as-ico" aria-hidden="true">{kind[2]}</span>
+        <span className="hl-as-tx">
+          <b>{a.title || `Untitled ${kind[1].toLowerCase()}`}</b>
+          <small>{[a.cls, kind[1], a.wk != null && `Week ${a.wk}`, a.sub].filter(Boolean).join(" · ")}</small>
+        </span>
+        {/* the due date, and under it one quiet line ending under it: the weight, what is kept, how soon (5 November 2026,
+            his words: "this ui just looks ugly make it better": three chips of three shapes stood round a two-line date) */}
+        <span className="hl-as-when">
+          <b>{hlNice(a.due)} · {clk(a.at)}</b>
+          <span className="hl-as-meta2">
+            {a.weight != null && <span className="hl-as-wt" title="Weightage">{a.weight}%</span>}
+            {a.items.length > 0 && <span className="hl-as-n" title={`${a.items.length} kept`}><span className="msym" aria-hidden="true">attach_file</span>{a.items.length}</span>}
+            {!a.done && <em>{ds.say}</em>}
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+};
 const HlAsgList = memo(({ asg, classes, lib, api }) => {
   useClock12();
   const [now, setNow] = useState(Date.now);
@@ -19797,37 +20118,7 @@ const HlAsgList = memo(({ asg, classes, lib, api }) => {
   const rows = asg.map((a) => ({ a, ms: hlDueMs(a) }));
   const open = rows.filter((r) => !r.a.done).sort((p, q) => p.ms - q.ms), done = rows.filter((r) => r.a.done).sort((p, q) => q.ms - p.ms);
   const late = open.filter((r) => r.ms < now), next = open.filter((r) => r.ms >= now);
-  const row = ({ a, ms }, i) => {
-    const ds = hlDueSay(ms, now), kind = hlAsgKind(a.kind);
-    return (
-      <div key={a.id} className={`hl-as-row ${a.done ? "done" : ds.lvl}`} style={{ "--c": hlAsgCol(a.cls, classes, lib), animationDelay: `${i * 40}ms` }}
-           onContextMenu={(e) => openCtx(e, [{ icon: "open_in_new", text: "Open", run: () => api.current.asgOpen(a.id) },
-             { icon: a.done ? "remove_done" : "check", text: a.done ? "Not done" : "Mark done", run: () => api.current.asgSet(a.id, { done: a.done ? 0 : 1 }) }, null,
-             { icon: "delete", text: "Delete", danger: true, run: () => api.current.asgDel(a.id) }])}>
-        <button className={`hl-as-tick${a.done ? " on" : ""}`} aria-pressed={!!a.done} aria-label={a.done ? "Not done" : "Mark done"} title={a.done ? "Not done" : "Mark done"}
-                onClick={() => api.current.asgSet(a.id, { done: a.done ? 0 : 1 })}>
-          <span className="msym" aria-hidden="true">check</span>
-        </button>
-        <button className="hl-as-go" onClick={() => api.current.asgOpen(a.id)}>
-          <span className="msym hl-as-ico" aria-hidden="true">{kind[2]}</span>
-          <span className="hl-as-tx">
-            <b>{a.title || `Untitled ${kind[1].toLowerCase()}`}</b>
-            <small>{[a.cls, kind[1], a.wk != null && `Week ${a.wk}`, a.sub].filter(Boolean).join(" · ")}</small>
-          </span>
-          {/* the due date, and under it one quiet line ending under it: the weight, what is kept, how soon (5 November 2026,
-              his words: "this ui just looks ugly make it better": three chips of three shapes stood round a two-line date) */}
-          <span className="hl-as-when">
-            <b>{hlNice(a.due)} · {clk(a.at)}</b>
-            <span className="hl-as-meta2">
-              {a.weight != null && <span className="hl-as-wt" title="Weightage">{a.weight}%</span>}
-              {a.items.length > 0 && <span className="hl-as-n" title={`${a.items.length} kept`}><span className="msym" aria-hidden="true">attach_file</span>{a.items.length}</span>}
-              {!a.done && <em>{ds.say}</em>}
-            </span>
-          </span>
-        </button>
-      </div>
-    );
-  };
+  const row = ({ a, ms }, i) => <HlAsgRow key={a.id} a={a} ms={ms} i={i} now={now} classes={classes} lib={lib} api={api} />;
   return (
     <div className={`hl-as${dropOn ? " hl-drop-on" : ""}`} data-drop="Drop the screenshot: its assignments are read" onPointerEnter={() => { over.current = true; }} onPointerLeave={() => { over.current = false; }}
          {...dropFx}>
@@ -24120,6 +24411,18 @@ export default function PnlCalendar() {
   const [noteOpen, setNoteOpen] = useState(null);
   const [spanOpen, setSpanOpen] = useState(null);      // the income whose split across months is open (SplitFold)
   const dayPanel = useRef(null);
+  // the day's box glides to its new height when another day is pressed, or its first expense or income comes in, or its
+  // last one goes (glideBox); its height is kept as it changes, from the moment the month's box is put on the page
+  const dayBox = useRef(null), dayBoxH = useRef(0), dayBoxRo = useRef(null);
+  const dayBoxAt = useRef((el) => {
+    if (dayBoxRo.current) { dayBoxRo.current.disconnect(); dayBoxRo.current = null; }
+    dayBox.current = el;
+    if (!el) return;
+    dayBoxH.current = el.offsetHeight;
+    const ro = new ResizeObserver(() => { dayBoxH.current = el.offsetHeight; });
+    ro.observe(el); dayBoxRo.current = ro;
+  }).current;
+  useLayoutEffect(() => glideBox(dayBox.current, dayBoxH.current), [selKey, selItems.length, selIncomes.length]);
   const expNote = useRef(""), incNote = useRef(""), incDescBox = useRef(null);
   useLayoutEffect(() => {
     setSplit(null);
@@ -24130,6 +24433,16 @@ export default function PnlCalendar() {
     if (split !== null) { setSplit(null); return; }
     splitParts.current = []; setSplitRun((n) => n + 1); setSplit(0);
   };
+  // the Expenses row's ••• (and its right-click): what its buttons did, the no-spend mark (till then only a double click
+  // on the minus), and the picture reader
+  const expMenu = () => [
+    { icon: "edit_note", text: expNoteOn ? "Hide details" : "Add details", run: () => setExpNoteOn((v) => !v) },
+    { icon: "receipt_long", text: split !== null ? "One amount, no items" : "Several items", run: toggleSplit },
+    { icon: "group", text: "Split a bill", run: () => setBillOpen(true) },
+    selItems.length === 0 && { icon: "do_not_disturb_on", text: "Mark a no-spend day", run: addZeroDay },
+    shotOk && null,
+    shotOk && { icon: "document_scanner", text: "Read a screenshot", run: () => shotIn.current?.click() },
+  ];
   const addExpense = async () => {
     const parts = split !== null ? splitParts.current : null;
     const amt = parts ? split : amtToIDR(newAmt);
@@ -24295,6 +24608,43 @@ export default function PnlCalendar() {
   const closeQuick = useRef(() => { setQuickOpen(false); setQuickSeed(""); }).current;
   // an Undo offered on the finance side is gone once that side leaves the screen (home, or a trading side)
   const onFinance = launched && view !== "trade";
+  /* expenses read off a picture (FinShotSheet, finReadShot; 10 November 2026): chosen from the Expenses row's ••• or ⌘P,
+     pasted anywhere on the finance side (the quick log too, which gives way to the sheet), or dropped on the day panel.
+     What is ticked goes in on its day, a no-spend mark there giving way as for any expense, with one Undo for them all */
+  const shotOk = HL_OCR_OK && launched && view !== "trade" && view !== "health";
+  const [finShot, setFinShot] = useState(null);         // { busy } · { err } · { found }
+  const shotIn = useRef(null), shotRun = useRef(0), shotRead = useRef(null);
+  shotRead.current = async (f) => {
+    if (!f || !shotOk) return;
+    const run = ++shotRun.current;
+    setQuickOpen(false); setQuickSeed(""); setFinShot({ busy: true });
+    const r = await hlReadShotFile(f);
+    if (run !== shotRun.current) return;
+    const found = r.err ? [] : finReadShot(r.lines, new Date());
+    setFinShot(r.err ? { err: r.err } : found.some((x) => !x.credit) ? { found } : { err: "No amounts found in that picture" });
+  };
+  useEffect(() => {
+    if (!shotOk) return;
+    const onPaste = (e) => { const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(hlIsPic); if (f) { e.preventDefault(); shotRead.current(f); } };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [shotOk]);
+  const [shotOver, shotDrop] = useFileDrop((f) => shotRead.current(f), shotOk);
+  const addShot = (list) => {
+    const next = { ...latestData.current.spending }, ids = new Set();
+    for (const r of list) {
+      const id = uid(), nt = cleanNote(r.note);
+      ids.add(id);
+      next[r.key] = [...(next[r.key] || []).filter((it) => !it.zero), { id, amount: Math.min(r.amount, MAX_AMOUNT), desc: r.desc, ...(nt ? { note: nt } : {}) }];
+    }
+    setSpending(next); persist({ spending: next });
+    offerUndo(list.length === 1 ? list[0].desc || "expense" : `${list.length} expenses`, () => {
+      const cur = latestData.current.spending, back = {};
+      for (const k in cur) { const l = cur[k].filter((it) => !ids.has(it.id)); if (l.length) back[k] = l; }
+      setSpending(back); persist({ spending: back });
+    }, "Added");
+  };
+  useCmds(() => (shotOk ? [{ id: "fin-shot", icon: "document_scanner", text: "Read expenses off a screenshot", tip: "A bank's list of payments, or a receipt", run: () => shotIn.current?.click() }] : []));
   useEffect(() => () => offerUndo(null), [onFinance]);
   // ⌘E: the money exchanger, in the finance app (a trading side has its own)
   const finFxFrom = useRef("IDR");
@@ -29779,6 +30129,40 @@ export default function PnlCalendar() {
         .ctx { position: fixed; z-index: 120; min-width: 200px; max-width: 300px; padding: 5px; border-radius: 14px; display: flex; flex-direction: column;
                animation: ctxIn .16s var(--ease) backwards; }
         @keyframes ctxIn { from { opacity: 0; transform: scale(0.96); } }
+        /* expenses read off a picture (FinShotSheet, 10 November 2026) */
+        .fs-modal { width: min(860px, 94vw); display: flex; flex-direction: column; gap: 12px; }
+        .fs-head { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 11px; align-items: center; }
+        .fs-head .ic { grid-row: span 2; font-size: 26px; color: var(--c-gold); }
+        .fs-head b { font-size: 15px; color: var(--c-ink-hi); }
+        .fs-head small { font-size: 12.5px; color: var(--c-mute-hi); }
+        .fs-cols, .fs-row { display: grid; grid-template-columns: 28px 128px minmax(0, 1.25fr) minmax(0, 1fr) 142px; gap: 8px; align-items: center; }
+        .fs-cols { padding: 2px 4px 0; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--c-mute); }
+        .fs-cols span { padding-left: 10px; }
+        .fs-rows { display: flex; flex-direction: column; gap: 6px; max-height: min(52vh, 440px); overflow-y: auto; margin: -6px -4px 0; padding: 4px; }
+        .fs-row { animation: fadeDown .3s var(--ease) backwards; animation-delay: calc(var(--i) * 30ms); }
+        .fs-row > * { min-width: 0; transition: opacity .2s ease; }
+        .fs-row.off > :not(.hl-scan-tick) { opacity: 0.45; }
+        .fs-row .jr-in { height: 34px; width: 100%; min-width: 0; color-scheme: dark; }
+        .fs-row .hl-scan-tick:disabled { opacity: 0.3; cursor: default; }
+        .fs-amt { position: relative; display: flex; align-items: center; }
+        .fs-amt i { position: absolute; left: 10px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--c-mute); pointer-events: none; }
+        .fs-amt .jr-in { padding-left: 36px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--c-red-soft); }
+        .fs-day.pend { color: var(--c-gold); }
+        .fs-back { grid-column: 2 / -1; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 10px; border-radius: 9px; background: rgba(255,255,255,0.03);
+                   font-size: 12.5px; color: var(--c-mute-hi); }
+        .fs-back .msym { font-size: 17px; color: #6cc7e8; }
+        .fs-back i { flex: 1; min-width: 0; font-style: normal; color: var(--c-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .fs-back b { font-weight: 700; font-variant-numeric: tabular-nums; color: #6cc7e8; }
+        .fs-foot { display: flex; align-items: center; gap: 10px; }
+        .fs-foot .bk-btn { height: 34px; padding: 0 13px; font-size: 12.5px; }
+        .fs-sum { margin-right: auto; font-size: 12.5px; color: var(--c-mute-hi); }
+        .fs-sum b { color: var(--c-ink-hi); font-variant-numeric: tabular-nums; }
+        .fs-say { display: flex; align-items: center; gap: 11px; padding: 14px 2px; font-size: 14px; color: var(--c-ink-1); }
+        .fs-say > span:nth-child(2) { flex: 1; }
+        .fs-say .msym { font-size: 24px; color: var(--c-gold); }
+        .fs-spin { animation: fsSpin .9s linear infinite; }
+        @keyframes fsSpin { to { transform: rotate(360deg); } }
+        .fs-drop.hl-drop-on::after { border-color: rgba(227,205,119,0.75); background: rgba(22,21,16,0.84); color: #f0dc8e; }
         .ctx-it { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: 9px; background: none;
                   font: inherit; font-size: 13px; color: var(--c-ink-hi); text-align: left; cursor: pointer; outline: none; }
         .ctx-it .msym { width: 18px; flex: none; font-size: 17px; color: #aab1b8; }
@@ -29790,6 +30174,8 @@ export default function PnlCalendar() {
         .ctx-it.danger:hover, .ctx-it.danger:focus-visible { background: rgba(255,93,108,0.14); }
         .ctx-it:disabled { opacity: 0.4; cursor: default; }
         .ctx-line { display: block; height: 1px; margin: 4px 8px; background: rgba(255,255,255,0.09); }
+        .ctx-head { padding: 6px 10px 4px 9px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #8a9299; }
+        .ctx-img { width: 18px; height: 18px; flex: none; object-fit: contain; }
         .cmd { width: min(640px, calc(100vw - 48px)); max-height: min(560px, calc(100vh - max(56px, 14vh) - 32px)); display: flex; flex-direction: column;
                padding: 8px; border-radius: 22px; overflow: hidden; }
         .cmd-in { display: flex; align-items: center; gap: 10px; flex: none; height: 50px; padding: 0 12px 0 14px; border-bottom: 1px solid rgba(255,255,255,0.08); }
@@ -31154,6 +31540,13 @@ export default function PnlCalendar() {
         .cell:hover .cell-tip, .ycell:hover .cell-tip { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
         .row-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .26s cubic-bezier(0.4,0,0.2,1), opacity .2s ease; }
         .row-wrap.collapsing { grid-template-rows: 0fr; }
+        .glide-clip { overflow-x: visible !important; overflow-y: clip !important; }
+        /* an empty day's words: in softly; out in place, out of the flow, over the row that came (10 November 2026) */
+        .day-empty { display: grid; grid-template-rows: 1fr; animation: fadeIn .3s ease .08s backwards; transition: opacity .22s ease, transform .26s var(--ease); }
+        .day-empty > div { min-height: 0; overflow: hidden; }
+        .day-empty.grow { animation: dayEmptyGrow .26s cubic-bezier(0.4,0,0.2,1) backwards, fadeIn .3s ease .08s backwards; }
+        @keyframes dayEmptyGrow { from { grid-template-rows: 0fr; } }
+        .day-empty.out { position: absolute; left: 0; right: 0; top: 0; opacity: 0; transform: translateY(-4px); pointer-events: none; }
         /* ---- a logged row moved to another day by its bar (rowDrag). Only transform and opacity move. The bar is as
            it was at rest (1px, 20px high); what the pointer can take hold of reaches a little past it, and under the
            pointer a lighter, thicker bar shows on top of it ---- */
@@ -31266,8 +31659,14 @@ export default function PnlCalendar() {
         .rt-bul[data-b="ring"] { color: var(--c, #8ab4ff); }
         .rt-chk { margin-left: auto; font-size: 16px; }
         .rt-ed ul { margin: 2px 0; padding-left: 24px; list-style: none; }
+        /* numbered points (11 November 2026): the engine's own numbers, in the box's grey, lined up; and the points of either kind
+           of list a little apart, so one is told from the next */
+        .rt-ed ol { margin: 2px 0; padding-left: 26px; list-style: decimal; }
+        .rt-ed ol > li { padding-left: 2px; }
+        .rt-ed ol > li::marker { color: #9aa2a9; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .rt-ed li + li { margin-top: 5px; }
         .rt-ed li { position: relative; }
-        .rt-ed li::before { content: ""; position: absolute; left: -15px; top: calc(0.5lh - 3px); width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+        .rt-ed ul > li::before { content: ""; position: absolute; left: -15px; top: calc(0.5lh - 3px); width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
         .rt-ed ul[data-b="dash"] > li::before { content: "–"; top: 0; left: -17px; width: auto; height: auto; border-radius: 0; background: none; }
         .rt-ed ul[data-b="ring"] > li::before { top: calc(0.5lh - 3.5px); width: 7px; height: 7px; background: none; box-shadow: inset 0 0 0 1.5px var(--c, #8ab4ff); }
         /* the kinds of an assignment fill their bar, five equal columns (31 October 2026, his words: "make all of these buttons fit the whole bar") */
@@ -32915,6 +33314,24 @@ export default function PnlCalendar() {
         .hl-nt-list { flex: 1 1 auto; min-height: 96px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -6px; padding: 0 6px 4px; }
         .hl-nt-grp { display: flex; align-items: center; gap: 6px; padding: 8px 4px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #8a9299; }
         .hl-nt-grp .msym { font-size: 14px; color: #f0d88a; font-variation-settings: 'FILL' 1; }
+        /* a class's assignments, dropped down from one line (10 November 2026) */
+        .hl-nt-asg { flex: none; border-radius: 14px; background: rgba(255,255,255,0.03); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05); }
+        .hl-nt-asg-h { width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 0; border-radius: 14px; background: none; cursor: pointer;
+                       font: inherit; color: var(--c-ink-hi); text-align: left; transition: background-color .15s ease; }
+        .hl-nt-asg-h:hover { background: rgba(255,255,255,0.04); }
+        .hl-nt-asg-h > .msym { font-size: 17px; color: #f2a5e6; }
+        .hl-nt-asg-h b { font-size: 13px; font-weight: 700; }
+        .hl-nt-asg-h small { flex: 1; min-width: 0; font-size: 12px; color: #8e969e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .hl-nt-asg-h .chev { color: #8e969e; }
+        .hl-nt-asg-f { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s cubic-bezier(0.4,0,0.2,1); }
+        .hl-nt-asg.on .hl-nt-asg-f { grid-template-rows: 1fr; }
+        .hl-nt-asg-f > div { min-height: 0; overflow-x: visible; overflow-y: clip; }
+        .hl-nt-asg-in { display: flex; flex-direction: column; gap: 2px; padding: 0 6px 8px; opacity: 0; transform: translateY(-6px); transition: opacity .22s ease, transform .3s var(--ease); }
+        .hl-nt-asg.on .hl-nt-asg-in { opacity: 1; transform: none; }
+        .hl-nt-asg-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; margin: 4px 0 0 10px; padding: 5px 10px; border: 0; border-radius: 9px; background: none;
+                         cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; color: #f6c7ee; transition: background-color .15s ease; }
+        .hl-nt-asg-add:hover { background: rgba(242,165,230,0.1); }
+        .hl-nt-asg-add .msym { font-size: 16px; }
         .hl-nt-it { display: flex; align-items: center; gap: 2px; padding-right: 4px; border-radius: 12px; animation: hlFormIn .26s var(--ease) backwards; }
         .hl-nt-it:hover { background: rgba(255,255,255,0.045); }
         .hl-nt-it.star { background: rgba(240,216,138,0.055); }
@@ -34367,9 +34784,9 @@ export default function PnlCalendar() {
           <div data-mv="" style={{ display: "grid",
                         gridTemplateRows: selected !== null && !panelClosing ? "1fr" : "0fr",
                         transition: "grid-template-rows .32s cubic-bezier(0.4,0,0.2,1)", margin: "0 -14px" }}>
-           <div style={{ overflow: panelAnim ? "hidden" : "visible", minHeight: 0 }}>
+           <div ref={dayBoxAt} style={{ overflow: panelAnim ? "hidden" : "visible", minHeight: 0 }}>
           {selected !== null && (
-            <div key={`panel-${selKey}`} ref={dayPanel} className="glass" style={{ ...S.panel, opacity: panelClosing ? 0 : 1, transition: "opacity .24s ease" }}>
+            <div key={`panel-${selKey}`} ref={dayPanel} className={`glass${shotOver ? " hl-drop-on fs-drop" : ""}`} data-drop="Drop the screenshot: its amounts are read" {...shotDrop} style={{ ...S.panel, opacity: panelClosing ? 0 : 1, transition: "opacity .24s ease" }}>
               <div style={S.panelHead}>
                 <span style={S.panelTitle}>{selected} {monthLabelFull}</span>
                 <span style={S.panelTotal}>
@@ -34444,7 +34861,7 @@ export default function PnlCalendar() {
               )}
 
               <div style={{ ...S.sectionLabel, animation: "fadeDown .25s ease .1s both" }}>Expenses</div>
-              <div style={{ ...S.addRow, marginBottom: 0, animation: "fadeDown .25s ease .13s both" }}>
+              <div style={{ ...S.addRow, marginBottom: 0, animation: "fadeDown .25s ease .13s both" }} onContextMenu={(e) => { if (!e.target.closest("input")) openCtx(e, expMenu()); }}>
                 {split !== null ? (
                   <span style={{ position: "relative", display: "inline-block", width: 140 }}>
                     <input aria-label="Total of the items" className="amt-field split-sum" style={{ ...S.darkInput, width: "100%" }} readOnly tabIndex={-1} placeholder={`${cur} 0`} value={dispStr(split)} />
@@ -34456,16 +34873,14 @@ export default function PnlCalendar() {
                 <input ref={descBox} className="desc-field" style={{ ...S.darkInput, flex: 1, minWidth: 160 }}
                        placeholder={split !== null ? "One name for all of it — e.g. lunch" : "Description — e.g. lunch, fuel, coffee"}
                        value={newDesc} onChange={(e) => setNewDesc(e.target.value)}
-                       onKeyDown={(e) => e.key === "Enter" && addExpense()} />
-                <button className={`split-btn${expNoteOn ? " on" : ""}`} title="Details: a longer note, kept under the description" aria-label="Details" aria-expanded={expNoteOn}
-                        onClick={() => setExpNoteOn((v) => !v)}>
-                  <span className="msym" style={{ fontSize: 19 }}>edit_note</span>
-                </button>
-                <button className={`split-btn${split !== null ? " on" : ""}`} title="Several items in one expense" onClick={toggleSplit}>
-                  <span className="msym" style={{ fontSize: 19 }}>receipt_long</span>
-                </button>
-                <button className="split-btn" title="Split a bill between people" onClick={() => setBillOpen(true)}>
-                  <span className="msym" style={{ fontSize: 19 }}>group</span>
+                       onKeyDown={(e) => { if (e.key === "Enter") addExpense(); else if (e.key === "ArrowDown" && !expNoteOn) { e.preventDefault(); setExpNoteOn(true); } }} />
+                {/* one ••• where Details, Several items and Split a bill each had a button, and the picture reader would have been
+                    a fourth (10 November 2026, his words, with a picture of the row: "too many buttons especially with the new
+                    image ai … make it look a lot better and clean and not button clutter"). It opens the app's menu under it
+                    (a right-click on the row does too); lit while details or items are open. ↓ in the description opens details */}
+                <button className={`split-btn more-btn${expNoteOn || split !== null ? " on" : ""}`} title="More: details, several items, split a bill, a screenshot" aria-label="More ways to add an expense" aria-haspopup="menu"
+                        onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openCtx({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 6 }, expMenu()); }}>
+                  <span className="msym" style={{ fontSize: 20 }}>more_horiz</span>
                 </button>
                 <button className="draw-btn" style={S.addIconBtnRed}
                         title="Add expense · double-click for a no-spend day"
@@ -34479,9 +34894,13 @@ export default function PnlCalendar() {
               </div>
               <div style={{ height: 14 }} />
 
-              {selItems.length === 0 ? (
-                <p style={S.emptyList}>No expenses recorded for this day.</p>
-              ) : (
+              {/* the empty day's words fade in, and out over the first row as it comes (the box glides: glideBox) */}
+              <div style={{ position: "relative" }}>
+              {/* (when the last row leaves they grow in as it folds away, at its pace, so the box goes straight to its new
+                  height: neither dipping under it and back, nor jumping up first) */}
+              <Linger on={selItems.length === 0 || selItems.every((it) => removing[it.id]) ? 1 : null}
+                      show={(out) => <div className={`day-empty${out ? " out" : selItems.length ? " grow" : ""}`}><div><p style={S.emptyList}>No expenses recorded for this day.</p></div></div>} />
+              {selItems.length > 0 && (
                 <div style={S.expList}>
                   {selItems.map((it, idx) => (
                     <div key={it.id} className={`row-wrap${removing[it.id] ? " collapsing" : ""}${removing[it.id] === "move" ? " gone" : ""}`}>
@@ -34587,6 +35006,7 @@ export default function PnlCalendar() {
                   ))}
                 </div>
               )}
+              </div>
             </div>
           )}
            </div>
@@ -34835,6 +35255,9 @@ export default function PnlCalendar() {
       <UndoNote />
       <CtxMenu />
       {xNote && <XcleanNote key={xNote.at} n={xNote.soon} onDone={() => setXNote(null)} />}
+      {finShot && <FinShotSheet scan={finShot} money={{ cur, isMYR, toIDR: amtToIDR, show: dispStr, fmt, fmtLive }} today={keyOf(now.getFullYear(), now.getMonth(), now.getDate())}
+                                have={(k, v) => (spending[k] || []).some((it) => !it.zero && Math.abs(it.amount - v) < 1)} onAdd={addShot} onClose={() => { shotRun.current++; setFinShot(null); }} />}
+      {shotOk && <input ref={shotIn} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; shotRead.current(f); }} />}
       {!(launched && (view === "trade" || view === "health")) && quickOpen && <QuickLog api={quickApi} cur={cur} isMYR={isMYR} seed={quickSeed} onClose={closeQuick} plain={!launched} />}
       {launched && view !== "trade" && view !== "health" && billOpen && <BillSplit api={billApi} cur={cur} isMYR={isMYR} onClose={closeBill} />}
       {launched && view !== "trade" && view !== "health" && <div style={S.footerRow}>

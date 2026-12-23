@@ -139,3 +139,9 @@ Named snapshots of `src/App.jsx`. How one is loaded and how a new one is made is
 - `before_asg_rich.jsx`: before the assignment's Notes became a RichBox and the descriptions gained highlights and bullets (9 November 2026).
 - `before_health_wrapped.jsx`: before Health's monthly wrapped (HlWrapped: the month's steps, sleep, gym, to-dos, weight, rings; opened from the Activity card's month, the sidebar and ⌘P; 9 November 2026).
 - `before_big_pass.jsx` (10 November 2026): before the pass of "check everything … fix the lag": the Edit / Done lag, Health's title flicker, the rule pop-up, the widgets' counting fixes.
+- `before_fin_shot.jsx` (10 November 2026): before expenses read off a picture (`finReadShot`, `FinShotSheet`) and the Expenses row's one •••.
+- `before_fin_shot_rows.jsx`: 19 December 2026, before the picture reader learned his e-wallet's list (shop left of the amount, arrow after it, top-ups left out).
+- `before_day_glide.jsx`: before the finance day panel glided and its empty words faded (glideBox, .day-empty; 10 November 2026).
+- `before_class_asg.jsx`: before a class's notes had its assignments in a drop-down (HlAsgRow, hlAsgOf; 10 November 2026).
+- `before_open_with.jsx`: before Open in … on kept files (HlOpenWith, the menu's img and head; 10 November 2026).
+- `before_numbered.jsx`: before numbered points in Health's descriptions ("1. " auto, the Numbering button, points 5px apart; 11 November 2026).

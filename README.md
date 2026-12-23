@@ -23,7 +23,7 @@ Flow treats each day like a trading day. You set how much you can spend each day
 
 | | | |
 |:-:|---|---|
-| <img src="docs/art/wallet.svg" width="48" alt="wallet"> | **Finance** | Log spending and income in rupiah (or ringgit) and keep the days green. See where your money goes, and save toward goals. Also: split a bill, ask "Worth it?" before buying something, and convert currencies at live rates. |
+| <img src="docs/art/wallet.svg" width="48" alt="wallet"> | **Finance** | Log spending and income in rupiah (or ringgit) and keep the days green. See where your money goes, and save toward goals. Also: split a bill, ask "Worth it?" before buying something, convert currencies at live rates, and read expenses off a screenshot of your bank's list (Mac). |
 | <img src="docs/art/rings.svg" width="48" alt="activity rings"> | **Health** | Activity rings, to-dos, your week's timetable, assignments with deadlines, workouts, diet and body. |
 | <img src="docs/art/coin.svg" width="48" alt="coin"> <img src="docs/art/globe.svg" width="48" alt="globe"> <img src="docs/art/die.svg" width="48" alt="die"> | **Trading** | A profit-and-loss calendar and a trade journal for crypto (the coin), Indonesian stocks (the globe) and forex (the die). Each has a position calculator with live prices. |
 
@@ -77,7 +77,7 @@ Every app opens on **Home**: a board of widgets you can move, resize, add and re
   - Every day Flow saves a backup by itself in **Flow/automatic backups**. It keeps the last 7 days.
 - To move to a new computer, press **Import** there and choose an export file.
 - Flow goes online only to get live exchange rates and prices. Everything else works offline, including the AI that sorts what you log into categories.
-- Two Health extras need a Mac: reading your timetable from a picture, and counting steps from an iPhone.
+- Three extras need a Mac: reading expenses from a picture, reading your timetable from a picture, and counting steps from an iPhone.
 
 ---
 

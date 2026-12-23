@@ -25,13 +25,14 @@ if (process.argv[2] === "--read") {
   process.exit(0);
 }
 
-const { hlReadTimetable, hlAsgReadMany } = await pick(["hlReadTimetable", "hlAsgReadMany"]);
+const { hlReadTimetable, hlAsgReadMany, finReadShot } = await pick(["hlReadTimetable", "hlAsgReadMany", "finReadShot"]);
 const lines = (f) => f.lines.map(([t, x, y, w, h]) => ({ t, c: 1, x: x / f.W, y: y / f.H, w: w / f.W, h: h / f.H, q: [x, y, x + w, y, x + w, y + h, x, y + h] }));
 let bad = 0;
 for (const file of readdirSync(join(here, "fixtures")).filter((n) => n.endsWith(".json")).sort()) {
   const f = JSON.parse(readFileSync(join(here, "fixtures", file), "utf8"));
-  const got = f.kind === "timetable" ? hlReadTimetable(lines(f), f.W, f.H, null) : hlAsgReadMany(lines(f), new Date(f.now));
-  const keys = f.kind === "timetable" ? ["name", "dow", "from", "to"] : ["cls", "title", "due", "at", "weight", "kind"];
+  // (kind "expenses": the finance side's reader of a bank's list or a receipt, 10 November 2026)
+  const got = f.kind === "timetable" ? hlReadTimetable(lines(f), f.W, f.H, null) : f.kind === "expenses" ? finReadShot(lines(f), new Date(f.now)) : hlAsgReadMany(lines(f), new Date(f.now));
+  const keys = f.kind === "timetable" ? ["name", "dow", "from", "to"] : f.kind === "expenses" ? ["amount", "cur", "day", "pend", "who", "credit"] : ["cls", "title", "due", "at", "weight", "kind"];
   const say = (o) => keys.filter((k) => o[k] != null && o[k] !== "").map((k) => `${k}=${o[k]}`).join(" ");
   const left = [...got], miss = [];
   for (const e of f.expect) {

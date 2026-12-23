@@ -43,3 +43,8 @@ His words: "make sure when a new user downloads my repo, it deletes my save and 
 ## 1.2.1, built for his folder (6 November 2026)
 - His words: "upload the latest and newest version of flow onto my releases folder in my mac". 1.2.0 was already on GitHub (built 5 November, 18:38); what came after it (golf range sessions, the lecturer in the week's blocks, deadlines stacked, Enter saving the class form, drag and drop on the picture readers, the forms' feet) is **1.2.1**, built into `release/` (`Flow-1.2.1-arm64.dmg`, `Flow-Setup-1.2.1.exe`) so the files GitHub serves as 1.2.0 aren't overwritten with something else. **Not on GitHub yet.**
 - `release.sh` now releases a version that is built but has no tag on GitHub as it is (with no version given), instead of skipping to the next: the next "release to github" puts 1.2.1 up.
+- Release 1.2.1 (10 November 2026): kept at 1.2.1 as he asked (no new version), rebuilt with that day's fixes; both download buttons work.
+
+## 1.2.2, built on his Mac (11 November 2026)
+- His words: "update installation app in my mac to the newest so i can download". `npm run check`, the version to 1.2.2 (`npm version 1.2.2 --no-git-tag-version`), `npm run dmg`: `release/Flow-1.2.2-arm64.dmg` (357 MB), shown to him in Finder. Not on GitHub until the release below.
+- Release 1.2.2 (23 December 2026, "update my downloaded flow app on my mac and release update the github"): the same number, rebuilt with the e-wallet list in the picture reader; his `/Applications/Flow.app` replaced with the same build.

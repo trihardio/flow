@@ -222,6 +222,58 @@ const noteReveal = async (target) => {
   shell.showItemInFolder(target);
   return { ok: true, ...(moved ? { moved } : {}) };
 };
+/* "Open in …" (10 November 2026, his words: "when pressing this button give me options to open in ... (eg preview, or
+   pdfcraft, or adobe acrobat, or microsoft word, etc). make sure the app exists in my mac and can be opened in said app"):
+   the apps this Mac itself says open a kept file, as Finder's Open With lists them (Launch Services: NSWorkspace's
+   URLsForApplicationsToOpenURL, asked through the system's own JavaScript for Automation, /usr/bin/osascript), the one it
+   opens by default first, each with its name and icon. Kept per kind of file for ten minutes (the asking takes about
+   0.7 s). Apps tucked inside another app or in a hidden folder are left out, and one name is listed once. noteOpenWith
+   opens the file in one of them (`open -a`), and only in one of the list it was given. A process of this Mac: nothing is
+   asked of the internet. { apps: [{ path, name, icon, def }], moved? } / { gone } / { error } */
+const APPS_JXA = `function run(a) { ObjC.import("AppKit"); const ws = $.NSWorkspace.sharedWorkspace, fm = $.NSFileManager.defaultManager, u = $.NSURL.fileURLWithPath(a[0]);
+  const all = ws.URLsForApplicationsToOpenURL(u), d = ws.URLForApplicationToOpenURL(u), out = [];
+  for (let i = 0; i < all.count; i++) { const p = all.objectAtIndex(i).path.js; out.push({ path: p, name: fm.displayNameAtPath(p).js }); }
+  return JSON.stringify({ def: d.isNil() ? "" : d.path.js, all: out }); }`;
+const appsKept = new Map();          // a kind of file ("pdf") → { at, apps }
+const noteFile = async (target) => {
+  if (typeof target !== "string" || target.length > 2000 || !target.startsWith("/") || target.includes("\0") || NOTE_RUN.test(target.replace(/\/+$/, ""))) return { error: "bad" };
+  try { await fs.promises.stat(target); return { file: target }; } catch (e) {
+    const moved = await fileFind(target);
+    return moved && !NOTE_RUN.test(moved) ? { file: moved, moved } : { gone: true };
+  }
+};
+const noteApps = async (target) => {
+  if (process.platform !== "darwin") return { error: "none" };
+  const f = await noteFile(target);
+  if (!f.file) return f;
+  const kind = path.extname(f.file).toLowerCase() || path.basename(f.file);
+  let kept = appsKept.get(kind);
+  if (!kept || Date.now() - kept.at > 600000) {
+    const got = await new Promise((res) => execFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", APPS_JXA, f.file], { timeout: 8000, maxBuffer: 1024 * 1024 },
+      (err, out) => { try { res(err ? null : JSON.parse(out)); } catch (e) { res(null); } }));
+    if (!got || !Array.isArray(got.all)) return { error: "list" };
+    const seen = new Set(), apps = [];
+    for (const a of [...got.all.filter((q) => q.path === got.def), ...got.all.filter((q) => q.path !== got.def).sort((p, q) => p.name.localeCompare(q.name))]) {
+      if (!a || typeof a.path !== "string" || !/\.app$/.test(a.path) || /\.app\/./.test(a.path) || /\/\./.test(a.path) || seen.has(a.name)) continue;
+      seen.add(a.name);
+      let icon = "";
+      try { icon = (await app.getFileIcon(a.path, { size: "normal" })).toDataURL(); } catch (e) { /* its name alone */ }
+      apps.push({ path: a.path, name: String(a.name || path.basename(a.path, ".app")).slice(0, 60), icon, def: a.path === got.def });
+      if (apps.length >= 14) break;
+    }
+    kept = { at: Date.now(), apps };
+    appsKept.set(kind, kept);
+  }
+  return { apps: kept.apps, ...(f.moved ? { moved: f.moved } : {}) };
+};
+const noteOpenWith = async (target, appPath) => {
+  if (process.platform !== "darwin" || typeof appPath !== "string") return { error: "bad" };
+  const f = await noteFile(target);
+  if (!f.file) return f;
+  const kept = appsKept.get(path.extname(f.file).toLowerCase() || path.basename(f.file));
+  if (!kept || !kept.apps.some((a) => a.path === appPath)) return { error: "bad" };      // only an app the list gave
+  return new Promise((res) => execFile("/usr/bin/open", ["-a", appPath, f.file], { timeout: 15000 }, (err) => res(err ? { error: "open" } : { ok: true, ...(f.moved ? { moved: f.moved } : {}) })));
+};
 /* A deadline's heads-up (29 October 2026: "when due date is near it will give a warning/heads up to me"): the Mac's own
    notification, made by this process; nothing is asked of the internet. Pressed, it brings the window forward and tells
    the page which assignment it was about. Each is kept until it is closed, or its press would be lost with it */
@@ -822,6 +874,8 @@ app.whenReady().then(() => {
   ipcMain.handle("health:ocr", (e, bytes, ext) => ocrRead(bytes, ext));
   ipcMain.handle("health:open", (e, target) => noteOpen(target));
   ipcMain.handle("health:reveal", (e, target) => noteReveal(target));
+  ipcMain.handle("health:apps", (e, target) => noteApps(target));
+  ipcMain.handle("health:open-with", (e, target, appPath) => noteOpenWith(target, appPath));
   ipcMain.handle("health:notify", (e, title, body, id) => dueNotify(title, body, id));
   ipcMain.handle("health:due-ai", (e, text) => dueAI(text));
   ipcMain.handle("gfx:settle", () => aiReady);

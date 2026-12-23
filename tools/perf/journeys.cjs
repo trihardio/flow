@@ -5939,6 +5939,51 @@ const uiastra = async (c) => {
 
 // The day turn (4 November 2026; `--fresh --profile=hlturn`): made-up Health data whose days differ (to-dos once on one day,
 // sleep and a session on another, steps on each), then the day before pressed three times and the day after three times.
+// Expenses read off a picture, and the Expenses row's one ••• (10 November 2026; `--shots --fresh --profile=finshot`, `CUR=IDR`
+// for rupiah, ringgit unless said). A made-up account with one payment of the picture logged already; today's panel: the
+// row and its menu (stills, the menu's words); then the Mac's reading stood in by the fixture's lines
+// (tools/ocr/fixtures/fin-bank-list.json) and a picture pasted: the sheet's rows as read (tick, amount, the shop as the
+// description's hint, day, money back), a name typed, Add, what was saved. No file box is ever opened
+const finshot = async (c) => {
+  const myr = (process.env.CUR || "MYR") === "MYR";
+  const seed = { spending: { "2026-11-08": [{ id: "e1", amount: Math.round(4.8 * 4400), desc: "train" }] }, incomes: {}, limits: {}, currency: myr ? "MYR" : "IDR", goals: [], debts: [], plans: [] };
+  const f = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../ocr/fixtures/fin-bank-list.json"), "utf8"));
+  const lines = f.lines.map(([t, x, y, w, h]) => ({ t, c: 1, x: x / f.W, y: y / f.H, w: w / f.W, h: h / f.H }));
+  await c.sleep(SPLASH_MS);
+  await typeName(c, "Flow");
+  await c.sleep(400); await c.press(".acc-go"); await c.sleep(700); await c.press(".in-skip"); await c.sleep(2500);
+  await c.js("localStorage.setItem('pnl-calendar-idr', " + JSON.stringify(JSON.stringify(seed)) + "); location.reload(); 0");
+  await c.sleep(SPLASH_MS + 1500);
+  await c.press(".wallet-unit.active"); await c.sleep(1400);
+  await c.press(".wallet-unit.active .slot-card", 0, 0.5, 0.08); await c.sleep(1400);
+  await c.press(".big-card"); await c.sleep(6500);
+  await c.press(".dash-tools .dg-btn", 0); await c.sleep(2400);
+  await c.press(".ycell", await monthBox(c)); await c.sleep(3200);
+  await c.press(`.cell[data-day="${new Date().getDate()}"]`); await c.sleep(1600);
+  await c.js("document.querySelector('.more-btn').scrollIntoView({ block: 'center', behavior: 'instant' }); 0"); await c.sleep(1200);
+  c.log("ROW", await c.js(`JSON.stringify([...document.querySelector('.more-btn').parentElement.children].map((e) => e.getAttribute('aria-label') || e.getAttribute('title') || e.placeholder || e.className))`));
+  await c.shot("1-row");
+  await c.press(".more-btn"); await c.sleep(500);
+  c.log("MENU", await c.js(`JSON.stringify([...document.querySelectorAll('.ctx .ctx-t')].map((e) => e.textContent))`));
+  await c.shot("2-menu");
+  c.key("Escape"); await c.sleep(400);
+  c.log("STAND-IN", await c.js(`(() => { const real = window.flowHealth; Object.defineProperty(window, 'flowHealth', { configurable: true, value: { ...real, ocr: async () => ({ W: 1, H: 1, lines: window.__ocrLines || [] }) } }); HTMLInputElement.prototype.click = function () { window.__boxAsked = (window.__boxAsked || 0) + 1; }; return 'set'; })()`));
+  await c.js(`window.__ocrLines = ${JSON.stringify(lines)}; 0`);
+  await c.js(`(async () => { const cv = document.createElement('canvas'); cv.width = 40; cv.height = 40; const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png')); const dt = new DataTransfer(); dt.items.add(new File([blob], 'bank.png', { type: 'image/png' })); window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return 1; })()`);
+  await c.sleep(1500);
+  const sheet = () => c.js(`JSON.stringify({ head: (document.querySelector('.fs-head b') || {}).textContent, say: (document.querySelector('.fs-say') || {}).textContent, rows: [...document.querySelectorAll('.fs-row')].map((r) => { const b = r.querySelector('.fs-back'), i = [...r.querySelectorAll('input')]; return b ? 'BACK ' + b.textContent : (r.querySelector('.hl-scan-tick').classList.contains('on') ? 'on ' : 'off ') + i.map((x) => x.value || '(' + x.placeholder + ')').join(' | ') + (r.querySelector('.fs-day.pend') ? ' PEND' : ''); }), foot: (document.querySelector('.fs-foot') || {}).textContent })`);
+  c.log("SHEET", await sheet());
+  await c.shot("3-sheet");
+  await c.js(`(() => { const el = document.querySelector('.fs-row .fs-desc'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'groceries'); el.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`);
+  await c.press(".fs-row .hl-scan-tick", 2); await c.sleep(600);        // the payment the money came back for: left out
+  c.log("EDITED", await sheet());
+  await c.press(".fs-foot .tcfg-go"); await c.sleep(1200);
+  c.log("SAVED", await c.js(`JSON.stringify(Object.entries(JSON.parse(localStorage.getItem('pnl-calendar-idr') || '{}').spending || {}).map(([k, l]) => k + ': ' + l.map((e) => e.amount + ' ' + e.desc).join(', ')))`));
+  c.log("AFTER", await c.js(`JSON.stringify({ sheet: !!document.querySelector('.fs-modal'), rows: [...document.querySelectorAll('.entry-row.exp')].length, boxAsked: window.__boxAsked || 0 })`));
+  await c.shot("4-added");
+  c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
+};
+
 // Health's day title (10 November 2026, `--shots --fresh --profile=hltitle`): finance's pixel flicker on it. Stills of the
 // day page's title 120ms after it opens (letters flickering in), settled, 350ms after ‹ (the old word flickering over to
 // the new) and settled; the title's cells and words each time
@@ -6228,5 +6273,111 @@ const hlwrap = async (c) => {
   if (c.shots) await c.shot("wrap-3-empty");
   c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
 };
-module.exports = { hltitle, hlwrap, asgrich, wgmotion, glasstint, wgall, projpast, rulesince, rulepeek, duestack, golf, clsprof, hlfolder, dueshot, daily, bins, fewer, hlturn, uitour, hlkind, hldue, hlbarline, hlshop, uiastra, glasspanes, hlsleep, otherpop, edgeright, richnotes, roworder, asgfields, scorepop, wkfund, finsubs, expedit, hllessons, sidetidy, snavglass, hlarrange, hlasg, hltime, hltoday, footapps, avgwrap, edgesize, kbset, doneshots, donereal, doneglow, doneframes, hlhome, donebisect, donelag, lagtoday, stagekeys, fxdoor, worthit, morphframes, jumps, hintslide, editmorph, mergesmoke, lookall, sweep, press, polish, fixes, health, hbackup, hphone, splitdots, stackpre, stacks, incsplit, dashgap, rpcaret, incmonths, calcpad, glasslook, barcheck, timeplan, optlook4, optlook3, optfolds, optlook, rulelook, motion, motionpass, newlag, galmotion, exch2, details, exch, coldscroll, setlook, dashlook, homeenter, homelag, glassfade, dashfit, glassk, dashpre, dash, rulecheck, tileaudit, parttest, light, hunt, devacc, testdata, shotx, lagnew, tlook, safety, copyday, others, look, week, logpill, proj, backdrop, heads, year, launch, stage, intro, reset, finance, cards, pull, flow, term, idxj, hero, nospend, foot, keys, backup, dragmove, plans, pick, scoreinfo, trade: trading(false), stocks: trading(true), fx: trading("fx"), seedprep, dump, corners, firsts, rested, parts, imbox, items, bill, testlv, tiles, pxink, score81, fxdie,
+// The finance day panel glides (10 November 2026; `--fresh --profile=dayglide`): made-up expenses on the 3rd of this month,
+// none on the 4th. The month opened, then the 3rd pressed, the 4th, the 3rd again; on the 4th an expense added and deleted.
+// Per step, every second frame for 420ms: the day box's height and whether the empty day's words show and fade
+const dayglide = async (c) => {
+  const p2 = (n) => String(n).padStart(2, "0"), t = new Date(), k = (d) => `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(d)}`;
+  const data = { spending: { [k(3)]: [{ id: "e1", amount: 25000, desc: "Lunch" }, { id: "e2", amount: 12000, desc: "Coffee" }, { id: "e3", amount: 40000, desc: "Fuel" }] } };
+  await c.sleep(SPLASH_MS);
+  const fresh = await c.js(`(() => { const el = document.querySelector('.acc-in'); if (!el) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'Flow'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  if (fresh) { await c.sleep(400); await c.press(".acc-go"); await c.sleep(700); await c.press(".in-skip"); await c.sleep(3000); }
+  await c.js(`localStorage.setItem('pnl-calendar-idr', ${JSON.stringify(JSON.stringify(data))}); location.reload(); true`); await c.sleep(SPLASH_MS + 1000);
+  await c.press(".wallet-unit.active"); await c.sleep(1400); await c.press(".wallet-unit.active .slot-card", 0, 0.5, 0.08); await c.sleep(1400); await c.press(".big-card"); await c.sleep(6000);
+  if (await c.js(`!!document.querySelector('.dash-tools .dg-btn')`)) { await c.press(".dash-tools .dg-btn", 0); await c.sleep(2500); }
+  await c.js(`document.querySelectorAll('.year-block.active .ycell')[${t.getMonth()}]?.click(); true`); await c.sleep(3500);
+  const step = (label, act) => c.js(`new Promise((done) => {
+    const box = () => document.querySelector('[data-drop="Drop the screenshot: its amounts are read"]')?.parentElement;
+    const read = () => { const b = box(), e = document.querySelector('.day-empty'); return [b ? Math.round(b.getBoundingClientRect().height) : 0, e ? (e.classList.contains('out') ? 'out' : 'in') + (+getComputedStyle(e).opacity).toFixed(2) : '-']; };
+    const out = [read()], t0 = performance.now(); ${act};
+    let i = 0; const f = () => { if (i++ % 2 === 0) out.push(read()); if (performance.now() - t0 < 420) requestAnimationFrame(f); else done(JSON.stringify(out.map((q) => q.join(':')).join(' '))); };
+    requestAnimationFrame(f); })`).then((r) => c.log(label, r));
+  const day = (d) => `document.querySelector('.cell[data-day="${d}"]')?.click()`;
+  await step("PRESS 3", day(3)); await c.sleep(900);
+  await step("PRESS 4 (empty)", day(4)); await c.sleep(900);
+  await step("PRESS 3 again", day(3)); await c.sleep(900);
+  await c.js(`${day(4)}; true`); await c.sleep(1000);
+  await c.js(`(() => { const add = document.querySelector('button[title^="Add expense"]'), a = add.parentElement.querySelector('.amt-field'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(a, '15'); a.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`); await c.sleep(300);
+  await step("ADD on 4", `document.querySelector('button[title^="Add expense"]').click()`);
+  await c.sleep(900);
+  await step("DELETE on 4", `document.querySelector('.entry-row.exp .trash-btn')?.click()`);
+  await c.sleep(900);
+  c.log("AFTER", await c.js(`JSON.stringify({ empty: document.querySelector('.day-empty')?.className, rows: document.querySelectorAll('.entry-row.exp').length, clip: document.querySelectorAll('.glide-clip').length })`));
+  c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
+};
+// A class's assignments, dropped down in its notes (10 November 2026; `--shots --fresh --profile=clsasg`): a class with three
+// assignments (one by its name, one by its course code alone, one handed in) and another class's. Its notes opened from its
+// block: the folded line's words; pressed: the rows, the fold's height every second frame, a still; "New for …" pressed: the
+// notes shut, the new assignment open with the class set
+const clsasg = async (c) => {
+  const p2 = (n) => String(n).padStart(2, "0"), key = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  const t = new Date(), plus = (n) => { const d = new Date(t); d.setDate(d.getDate() + n); return key(d); };
+  const A = (id, title, cls, days, done) => ({ id, title, sub: "", cls, kind: "assignment", due: plus(days), at: "23:55", about: "", items: [], ...(done ? { done: 1 } : {}) });
+  const data = { profile: { cm: 175, kg: 82, age: 22, sex: "m", act: 1.375, steps: 8000, move: 500 },
+    classes: [{ id: "c1", name: "BTW1042: Tutorial 10", room: "MA 93", dow: (t.getDay() + 6) % 7, from: "09:00", to: "11:00", tint: 1 },
+              { id: "c2", name: "MKW1120: Lecture", room: "", dow: (t.getDay() + 6) % 7, from: "13:00", to: "15:00", tint: 2 }],
+    clsLib: [{ name: "BTW1042: Tutorial 10", room: "MA 93", tint: 1 }, { name: "MKW1120: Lecture", room: "", tint: 2 }],
+    clsNotes: { "btw1042: tutorial 10": { about: "", items: [{ id: "i1", t: "Week 1.pdf", file: "/Users/test/Documents/Uni/BTW/Week 1.pdf", about: "", at: Date.now() }] } },
+    asg: [A("a1", "Poster", "BTW1042: Tutorial 10", 4), A("a2", "Quiz 3", "BTW1042", 9), A("a3", "Essay draft", "BTW1042: Tutorial 10", -3, true), A("a4", "Report", "MKW1120: Lecture", 2)] };
+  await c.sleep(SPLASH_MS);
+  const fresh = await c.js(`(() => { const el = document.querySelector('.acc-in'); if (!el) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'Flow'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  if (fresh) { await c.sleep(400); await c.press(".acc-go"); await c.sleep(700); await c.press(".in-skip"); await c.sleep(3000); }
+  await c.js(`localStorage.setItem('flow-health', ${JSON.stringify(JSON.stringify(data))}); location.reload(); true`); await c.sleep(SPLASH_MS + 1000);
+  await c.press(".ring-unit"); await c.sleep(1400); await c.press(".ring-unit"); await c.sleep(6000);
+  await c.hlDay();
+  await c.js(`document.querySelector(".hl-week")?.scrollIntoView({ block: "start", behavior: "instant" })`); await c.sleep(900);
+  await c.js(`(() => { const b = [...document.querySelectorAll(".hl-cls")].find((e) => /BTW1042/.test(e.innerText)); b.focus(); b.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true })); })()`);
+  await c.sleep(900);
+  c.log("FOLDED", await c.js(`(() => { const s = document.querySelector('.hl-nt-asg'); return s ? s.querySelector('.hl-nt-asg-h').innerText.replace(/\\s+/g, ' ') + ' · open ' + s.classList.contains('on') : 'no section'; })()`));
+  c.log("DROP", await c.js(`new Promise((done) => { const f = document.querySelector('.hl-nt-asg-f'), out = [Math.round(f.getBoundingClientRect().height)], t0 = performance.now();
+    document.querySelector('.hl-nt-asg-h').click(); let i = 0;
+    const s = () => { if (i++ % 2 === 0) out.push(Math.round(f.getBoundingClientRect().height)); if (performance.now() - t0 < 420) requestAnimationFrame(s); else done(out.join(' ')); }; requestAnimationFrame(s); })`));
+  await c.sleep(400);
+  c.log("ROWS", await c.js(`JSON.stringify([...document.querySelectorAll('.hl-nt-asg .hl-as-row')].map((r) => r.innerText.replace(/\\s+/g, ' ').slice(0, 70) + (r.classList.contains('done') ? ' [done]' : '')))`));
+  if (c.shots) await c.shot("clsasg-open", undefined);
+  // Open in … on the kept file (--files: the apps are made up, the open only written down)
+  await c.js(`document.querySelector('.hl-nt-it .hl-nt-with')?.dispatchEvent(new PointerEvent('pointerenter')); document.querySelector('.hl-nt-it .hl-nt-with')?.click(); true`); await c.sleep(700);
+  c.log("OPEN IN", await c.js(`JSON.stringify([...document.querySelectorAll('.ctx .ctx-head, .ctx .ctx-it')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim()))`));
+  if (c.shots) await c.shot("clsasg-openin", undefined);
+  await c.js(`[...document.querySelectorAll('.ctx .ctx-it')][1]?.click(); true`); await c.sleep(500);
+  c.log("ASKED", await c.js(`JSON.stringify(window.__opened || null)`));
+  await c.js(`document.querySelector('.hl-nt-asg-add').click()`); await c.sleep(1200);
+  c.log("NEW", await c.js(`JSON.stringify({ notes: !!document.querySelector('.hl-nt'), asgPop: !!document.querySelector('[aria-label*="ssignment"][role="dialog"], .hl-asg'), saved: (JSON.parse(localStorage.getItem('flow-health')).asg || []).filter((a) => !['a1','a2','a3','a4'].includes(a.id)).map((a) => a.cls) })`));
+  c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
+};
+// Numbered points in a description (11 November 2026; `--fresh --profile=numlist`): a class's notes opened; in its description
+// "1." and Space typed (a numbered list), a line, Enter (the next number), a line; then, on a new line, "3. Alpha / 4. Beta /
+// - dot" pasted (a numbered list from 3, then a dot list). What the box holds, the points' gap and numbers, what was kept
+const numlist = async (c) => {
+  const t = new Date();
+  const data = { profile: { cm: 175, kg: 82, age: 22, sex: "m", act: 1.375, steps: 8000, move: 500 },
+    classes: [{ id: "c1", name: "BTW1042: Tutorial 10", room: "MA 93", dow: (t.getDay() + 6) % 7, from: "09:00", to: "11:00", tint: 1 }],
+    clsLib: [{ name: "BTW1042: Tutorial 10", room: "MA 93", tint: 1 }] };
+  await c.sleep(SPLASH_MS);
+  const fresh = await c.js(`(() => { const el = document.querySelector('.acc-in'); if (!el) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'Flow'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  if (fresh) { await c.sleep(400); await c.press(".acc-go"); await c.sleep(700); await c.press(".in-skip"); await c.sleep(3000); }
+  await c.js(`localStorage.setItem('flow-health', ${JSON.stringify(JSON.stringify(data))}); location.reload(); true`); await c.sleep(SPLASH_MS + 1000);
+  await c.press(".ring-unit"); await c.sleep(1400); await c.press(".ring-unit"); await c.sleep(6000);
+  await c.hlDay();
+  await c.js(`document.querySelector(".hl-week")?.scrollIntoView({ block: "start", behavior: "instant" })`); await c.sleep(900);
+  await c.js(`(() => { const b = document.querySelector(".hl-cls"); b.focus(); b.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true })); })()`);
+  await c.sleep(1000);
+  await c.js(`(() => { const e = document.querySelector('.hl-nt .rt-ed'); e.focus(); const r = document.createRange(); r.selectNodeContents(e); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return true; })()`);
+  const type = async (txt) => { for (const ch of txt) { c.wc.sendInputEvent({ type: "char", keyCode: ch }); await c.sleep(25); } };
+  // (Enter only makes a new line with its character sent too, as a real key press does)
+  const key = async (k) => { c.wc.sendInputEvent({ type: "keyDown", keyCode: k }); if (k === "Return") c.wc.sendInputEvent({ type: "char", keyCode: "\r" }); c.wc.sendInputEvent({ type: "keyUp", keyCode: k }); await c.sleep(120); };
+  await type("1."); await key("Space"); await type("Read chapter 3"); await key("Return"); await type("Quiz on Friday");
+  await c.sleep(300);
+  c.log("TYPED", await c.js(`document.querySelector('.hl-nt .rt-ed').innerHTML`));
+  await key("Return"); await key("Return");          // an empty point ends the list
+  await c.js(`(() => { const e = document.querySelector('.hl-nt .rt-ed'), dt = new DataTransfer(); dt.setData('text/plain', '3. Alpha\\n4. Beta\\n- dot'); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return true; })()`);
+  await c.sleep(400);
+  c.log("PASTED", await c.js(`document.querySelector('.hl-nt .rt-ed').innerHTML`));
+  c.log("LOOK", await c.js(`(() => { const ol = document.querySelector('.hl-nt .rt-ed ol'), lis = ol ? ol.querySelectorAll('li') : []; return JSON.stringify({ style: ol && getComputedStyle(ol).listStyleType, gap: lis[1] ? getComputedStyle(lis[1]).marginTop : null, dotBefore: lis[0] ? getComputedStyle(lis[0], '::before').content : null, numBtn: !!document.querySelector('.hl-nt button[aria-label="Numbering"]') }); })()`));
+  await c.js(`document.querySelector('.hl-nt .rt-ed').blur(); true`); await c.sleep(300);
+  await c.key("Escape"); await c.sleep(800);
+  c.log("KEPT", await c.js(`(() => { const v = JSON.parse(localStorage.getItem('flow-health')); const n = v.clsNotes && Object.values(v.clsNotes)[0]; return n ? n.aboutH : 'nothing kept'; })()`));
+  c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
+};
+module.exports = { numlist, clsasg, dayglide, finshot, hltitle, hlwrap, asgrich, wgmotion, glasstint, wgall, projpast, rulesince, rulepeek, duestack, golf, clsprof, hlfolder, dueshot, daily, bins, fewer, hlturn, uitour, hlkind, hldue, hlbarline, hlshop, uiastra, glasspanes, hlsleep, otherpop, edgeright, richnotes, roworder, asgfields, scorepop, wkfund, finsubs, expedit, hllessons, sidetidy, snavglass, hlarrange, hlasg, hltime, hltoday, footapps, avgwrap, edgesize, kbset, doneshots, donereal, doneglow, doneframes, hlhome, donebisect, donelag, lagtoday, stagekeys, fxdoor, worthit, morphframes, jumps, hintslide, editmorph, mergesmoke, lookall, sweep, press, polish, fixes, health, hbackup, hphone, splitdots, stackpre, stacks, incsplit, dashgap, rpcaret, incmonths, calcpad, glasslook, barcheck, timeplan, optlook4, optlook3, optfolds, optlook, rulelook, motion, motionpass, newlag, galmotion, exch2, details, exch, coldscroll, setlook, dashlook, homeenter, homelag, glassfade, dashfit, glassk, dashpre, dash, rulecheck, tileaudit, parttest, light, hunt, devacc, testdata, shotx, lagnew, tlook, safety, copyday, others, look, week, logpill, proj, backdrop, heads, year, launch, stage, intro, reset, finance, cards, pull, flow, term, idxj, hero, nospend, foot, keys, backup, dragmove, plans, pick, scoreinfo, trade: trading(false), stocks: trading(true), fx: trading("fx"), seedprep, dump, corners, firsts, rested, parts, imbox, items, bill, testlv, tiles, pxink, score81, fxdie,
   "year-finance": yearpops("finance"), "year-crypto": yearpops("crypto"), "year-idx": yearpops("idx"), "year-fx": yearpops("fx") };

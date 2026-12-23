@@ -3,7 +3,7 @@
 Back to [[HOME]] · [[notes/inbox]] · Checked against the code and git on 9 November 2026: what was done since is gone from here (the 23 October stash work merged, the timetable reader, the monthly spending rule, Electron's language packs cut). Read this first next session; take each item off when it is done, and put a new one in when a session stops half way.
 
 ## Release
-- **1.2.1 is built but not on GitHub** (`release/Flow-1.2.1-arm64.dmg` and `Flow-Setup-1.2.1.exe`, 6 November 2026; the last commit is `a0ba633` "Flow 1.2.0"). Since then, uncommitted: the projection made plain, the widgets' review, the glass's tint, this vault pass. His "release to github" runs the `release-github` skill, which makes a new version anyway. See [[notes/installer]].
+- 1.2.2 is on GitHub and installed in his Applications (23 December 2026). Nothing built is waiting to be published.
 
 ## Fewer buttons: passes left (4 November 2026)
 He chose "whole app, in passes", keep the look ([[notes/navigation-settings]] "Fewer buttons"). Done: the command bar, the right-click menu, Home (every side), Health's week / to-dos / assignments, finance and trading day rows, the journal's trades. Left, in this order, each checked with a journey before the next:
