@@ -145,3 +145,6 @@ Named snapshots of `src/App.jsx`. How one is loaded and how a new one is made is
 - `before_class_asg.jsx`: before a class's notes had its assignments in a drop-down (HlAsgRow, hlAsgOf; 10 November 2026).
 - `before_open_with.jsx`: before Open in … on kept files (HlOpenWith, the menu's img and head; 10 November 2026).
 - `before_numbered.jsx`: before numbered points in Health's descriptions ("1. " auto, the Numbering button, points 5px apart; 11 November 2026).
+- `before_projects.jsx`: before Projects, goals, the Quotes widget, the moving pictures and rows that slide away on delete (Scn, DgHProj, DgHQuote, HlProjects, rowGo; 31 December 2026).
+- `before_refine_pass.jsx`: before the refine pass (typed dates, midnight on trading's years and Health's day, the wrapped's hover, 100% only when done, moving pictures resting; 31 December 2026).
+- `before_animation_maker.jsx`: before the 11 new moving pictures, the 36 new quotes and the maker of his own (after the refine pass; 31 December 2026).

@@ -29,7 +29,7 @@ The map of everything written about the app. Open it first. Every area note link
 - [[notes/exchanger]]: the money exchanger (⌘E), its rates and where they come from.
 
 ## Health
-- [[notes/health]]: the third app: the rings, to-dos, the week and classes, assignments and deadlines, activity, body, diet, gym, the vision board, steps from the iPhone, timetables and assignments read from a picture.
+- [[notes/health]]: the third app: the rings, to-dos, the week and classes, assignments and deadlines, activity, body, diet, gym, the vision board, steps from the iPhone, timetables and assignments read from a picture, projects with goals and the quotes.
 
 ## Every side
 - [[notes/dashboard]]: Home, the board of widgets on every side: the widgets, moving and resizing, stacks, layouts, the Classic switch, the widgets' review.

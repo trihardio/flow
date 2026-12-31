@@ -4430,10 +4430,10 @@ const TradeQuickLog = memo(({ api, seed = "", onClose }) => {
 const SIDE_PARTS = { cal: ".cal-wrap", weekly: '[data-card="weekly expenses"]', flow: '[data-card="money flow"]', goals: '[data-card="goals"]', debts: ".debt-sec",
                      an: '[data-card="PnL analysis"]', perf: '[data-card="performance"]', names: '[data-card="coins"], [data-card="stocks"], [data-card="pairs"]', kinds: '[data-card="breakdown"]',
                      todo: '[data-card="to-do"]', week: '[data-card="week"]', activity: '[data-card="activity"]', body: '[data-card="body"]', diet: '[data-card="diet"]',
-                     gym: '[data-card="gym"]', board: '[data-card="vision board"]', asg: '[data-card="assignments"]', shop: '[data-card="shopping"]',
+                     gym: '[data-card="gym"]', board: '[data-card="vision board"]', asg: '[data-card="assignments"]', shop: '[data-card="shopping"]', projects: '[data-card="projects"]',
                      subs: '[data-card="subscriptions"]' };
 const SIDE_SPY = { finance: ["cal", "weekly", "flow", "goals", "debts", "subs"], crypto: ["cal", "an", "perf", "names"], idx: ["cal", "an", "perf", "names", "kinds"], fx: ["cal", "an", "perf", "names"],
-                   health: ["todo", "activity", "shop", "week", "asg", "body", "diet", "gym", "board"] };
+                   health: ["todo", "activity", "projects", "shop", "week", "asg", "body", "diet", "gym", "board"] };
 // the sidebar's props are written out afresh on every render of its panel: they are compared by what they hold, so the
 // sidebar redraws only when a row, the button on top or the crocodile's words really change
 const sameFlat = (a, b) => {
@@ -7980,7 +7980,7 @@ const KbFold = () => {
       <button ref={head} className={`set-row kb-head${open ? " open" : ""}`} aria-expanded={open}
               onClick={() => { setRec(null); setBad(null); setOpen(!open); if (!open) follow(); }}>
         <span className="set-k"><b>Keyboard shortcuts</b><SetSay>{open ? "Press a key cap, then the keys you want" : `${KB_LIST.length} you can change · ${KB_FIXED.length} built in`}</SetSay></span>
-        <span className="kb-peek" aria-hidden="true">{KB_LIST.map((k) => <kbd key={k.id}>{kbL(k.id)}</kbd>)}</span>
+        <span className="kb-peek" aria-hidden="true">{KB_LIST.slice(0, 5).map((k) => <kbd key={k.id}>{kbL(k.id)}</kbd>)}</span>
         <span className="kb-chev" aria-hidden="true"><Chevron /></span>
       </button>
       <div className={`kb-fold${open ? " open" : ""}`} ref={(el) => { if (el) el.inert = !open; }}>
@@ -9444,7 +9444,7 @@ const Reveal = ({ children }) => {
 // each card's own colour, muted: its title is a tag in it and a soft glow of it sits behind the title. The glow is a
 // band of a fixed height at the top (never sized from the card), so folding a card draws nothing again
 const CARD_TINT = { "weekly expenses": "#86bfe8", "money flow": "#7fd8b4", goals: "#e3c477", "PnL analysis": "#86bfe8", performance: "#7fd8b4", coins: "#e3c477", stocks: "#e3c477", pairs: "#e3c477", breakdown: "#8fa3b8",
-                    "to-do": "#7fc4f0", week: "#b7a4e6", activity: "#6fdcae", body: "#8fa3b8", diet: "#e3c477", gym: "#e2808c", "vision board": "#9db7c9", assignments: "#f2a5e6" };
+                    "to-do": "#7fc4f0", week: "#b7a4e6", activity: "#6fdcae", body: "#8fa3b8", diet: "#e3c477", gym: "#e2808c", "vision board": "#9db7c9", assignments: "#f2a5e6", projects: "#4fe0a0" };
 const FOLD_SEEN = 0.12, FOLD_STEPS = [0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1, 0.12, 0.14, 0.16, 0.18];
 const FoldCard = ({ title, sub, runKey, name, style, loose, parts, flask, children }) => {      // flask: the card's test-data flask (developer mode)
   const ref = useRef(null);
@@ -10584,6 +10584,8 @@ const DG_W = {
   fxch:    { fin: true, name: "Exchange", icon: "currency_exchange", hue: "#f6a5c0", sizes: ["s", "m", "l"], desc: "The money exchanger: type in any of its currencies and see the others, at live rates." },
   fplan:   { fin: true, name: "Time plan", icon: "schedule", hue: "#a9d4ff", sizes: ["s", "m", "l"], desc: "Type your plan as one line and see when you will be done, or arrive." },
   // Health (25 October 2026)
+  hproj:   { hl: true, name: "Project", icon: "flag", hue: "#4fe0a0", sizes: ["s", "m", "l", "xl"], desc: "What you are becoming: your project over a moving picture, with how far in you are and its goals to tick." },
+  hquote:  { hl: true, name: "Quotes", icon: "format_quote", hue: "#ffb085", sizes: ["s", "m", "l"], desc: "A line to get you going, over a road that never stops. Your own lines come first, and it changes by itself." },
   hscore:  { hl: true, name: "Day score", icon: "speed", hue: "#5ee3a9", sizes: ["s", "m", "l"], desc: "Your day out of 100: your steps, moving and to-dos, with the last seven days." },
   hrings:  { hl: true, name: "Rings", icon: "track_changes", hue: "#ff8a4c", sizes: ["s", "m", "l"], desc: "Steps, move and to-dos as Apple's three rings, the day's score in the middle, with the last seven days." },
   hsteps:  { hl: true, name: "Steps", icon: "directions_walk", hue: "#2fd08a", sizes: ["s", "m", "l"], desc: "Today's steps against your goal, and the last two weeks." },
@@ -10663,21 +10665,23 @@ const DG_PRESETS = {
   ],
   // Health (25 October 2026): each row fills the board's 12 columns
   health: [
-    { id: "overview", name: "Overview", icon: "dashboard", desc: "What is next, your score and your to-dos first, then a year of steps, the gym and your body, the rest stacked.",
-      items: [["hnext", "m"], ["hacts", "m"], [["hrings", "hsteps"], "m"], ["htodo", "l"], ["hheat", "xl"], [["hgym", "hweight"], "m"], [["hfuel", "hbmi"], "m"], ["hawards", "m"],
-              [["hplan", "hshop"], "m"], ["hvision", "m"], ["hstreak", "m"]] },
+    { id: "overview", name: "Overview", icon: "dashboard", desc: "What is next, your project and a line to get you going, then to-dos and a year of steps, the rest stacked.",
+      items: [["hnext", "m"], ["hproj", "m"], ["hquote", "m"], ["htodo", "l"], ["hheat", "xl"], [["hrings", "hsteps"], "m"], ["hacts", "m"], [["hgym", "hweight"], "m"],
+              [["hfuel", "hbmi"], "m"], [["hawards", "hstreak"], "m"], [["hplan", "hshop", "hvision"], "m"]] },
+    { id: "project", name: "Main character", icon: "flag", desc: "Your project big, with a quote beside it; then what is next, to-dos and the gym, your body and streaks stacked.",
+      items: [["hproj", "xl"], ["hquote", "l"], ["hnext", "m"], [["hgym", "hweight"], "m"], [["hrings", "hstreak"], "m"], ["htodo", "l"], ["hheat", "xl"], [["hvision", "hawards"], "m"], ["hacts", "m"], [["hplan", "hshop"], "m"]] },
     { id: "student", name: "Student", icon: "school", desc: "Classes and to-dos up top with the time plan, then the day's score, the rings and your steps, the rest stacked.",
-      items: [["hnext", "l"], ["htodo", "l"], ["hplan", "l"], ["hshop", "m"], [["hrings", "hsteps"], "m"], ["hacts", "m"], ["hvision", "m"], [["hfuel", "hstreak"], "m"], [["hgym", "hweight"], "m"]] },
+      items: [["hnext", "l"], ["htodo", "l"], ["hplan", "l"], ["hshop", "m"], [["hrings", "hsteps"], "m"], ["hacts", "m"], [["hproj", "hquote", "hvision"], "m"], [["hfuel", "hstreak"], "m"], [["hgym", "hweight"], "m"]] },
     { id: "morning", name: "Morning", icon: "wb_sunny", desc: "The day ahead: up next, to-dos, the score, what to eat, the rings and a card to keep you going.",
-      items: [["hnext", "m"], ["htodo", "m"], ["hacts", "s"], ["hfuel", "s"], ["hrings", "l"], ["hsteps", "l"], ["hvision", "l"], [["hplan", "hshop"], "m"], ["hweight", "m"], [["hstreak", "hbmi"], "m"]] },
+      items: [["hnext", "m"], ["htodo", "m"], ["hacts", "s"], ["hfuel", "s"], ["hrings", "l"], ["hsteps", "l"], [["hquote", "hproj", "hvision"], "l"], [["hplan", "hshop"], "m"], ["hweight", "m"], [["hstreak", "hbmi"], "m"]] },
     { id: "athlete", name: "Athlete", icon: "fitness_center", desc: "Training first: the gym week, a year of steps, your steps and the streak, awards, weight and fuel.",
-      items: [["hgym", "l"], ["hheat", "xl"], ["hsteps", "m"], [["hweight", "hbmi"], "m"], ["hstreak", "s"], ["hrings", "s"], ["hawards", "m"], ["hfuel", "m"], ["hacts", "m"]] },
+      items: [["hgym", "l"], ["hheat", "xl"], ["hsteps", "m"], [["hweight", "hbmi"], "m"], ["hstreak", "s"], ["hrings", "s"], [["hproj", "hawards", "hquote"], "m"], ["hfuel", "m"], ["hacts", "m"]] },
     { id: "stacks", name: "Smart stacks", icon: "layers", stacked: true, desc: "Every widget in six boxes. Swipe a box up or down: your plans, your day, tools, the long view, your training and body, and your fuel.",
-      items: [[["hnext", "htodo"], "m"], [["hrings", "hscore", "hsteps"], "m"], [["hacts", "hplan"], "s"], [["hfuel", "hbmi", "hstreak"], "s"], ["hheat", "xl"], [["hgym", "hweight", "hawards", "hvision"], "l"]] },
-    { id: "onerow", name: "One row", icon: "view_week", stacked: true, desc: "Nine widgets in a single row of three boxes: your plans, your day, your training. Swipe each one.",
-      items: [[["hnext", "htodo", "hplan"], "m"], [["hrings", "hscore", "hsteps"], "m"], [["hgym", "hweight", "hawards"], "m"]] },
+      items: [[["hnext", "htodo"], "m"], [["hrings", "hscore", "hsteps"], "m"], [["hacts", "hplan"], "s"], [["hfuel", "hbmi", "hstreak"], "s"], ["hheat", "xl"], [["hproj", "hquote", "hgym", "hweight", "hawards", "hvision"], "l"]] },
+    { id: "onerow", name: "One row", icon: "view_week", stacked: true, desc: "Eleven widgets in a single row of three boxes: your plans, your day, your project and training. Swipe each one.",
+      items: [[["hnext", "htodo", "hplan"], "m"], [["hrings", "hscore", "hsteps"], "m"], [["hproj", "hquote", "hgym", "hweight", "hawards"], "m"]] },
     { id: "minimal", name: "Minimal", icon: "crop_square", desc: "Just what is next, your to-dos, the score and a year of steps, with the rings and steps in one stack.",
-      items: [["hnext", "m"], ["htodo", "m"], ["hacts", "m"], ["hheat", "xl"], [["hrings", "hsteps"], "l"]] },
+      items: [["hnext", "m"], ["htodo", "m"], ["hacts", "m"], ["hheat", "xl"], [["hrings", "hsteps", "hproj", "hquote"], "l"]] },
   ],
 };
 const DG_ALT = { sides: ["today", "bal", "streak"], prices: ["bal", "year", "names"] };
@@ -13326,10 +13330,11 @@ const DgHAwards = ({ c, r, info, x }) => {
 };
 
 // Vision: one card of his vision board a day (a note in its colour, or a picture); the arrow shows the next
-const DgHVision = ({ r, info, x }) => {
+const DgHVision = ({ r, info, x, still }) => {
   const { h, todayKey, api } = x, cards = h.board;
   const [off, setOff] = useState(0);
-  const go = () => api.current.go("board");
+  const go = () => api.current.go("board"), pics = cards.some((c) => c.kind === "pic");
+  useEffect(() => (pics && !still ? scnHold() : undefined), [pics, still]);      // (its picture drifts: it rests with nobody there, as Scn does)
   if (!cards.length) return <><DgHead info={info} /><DgEmpty icon={info.icon} text="Your vision board is empty" sub={r.w >= 200 && r.h >= 150 ? "Pin the notes and pictures that keep you going." : null}>{r.h >= 140 && <button className="wd-btn" onClick={go}>Open the board</button>}</DgEmpty></>;
   const n = cards.length, i = (((hlDays("2026-01-01", todayKey) + off) % n) + n) % n, cd = cards[i];
   return (
@@ -13342,11 +13347,497 @@ const DgHVision = ({ r, info, x }) => {
     </>
   );
 };
+// lines with a source each (31 December 2026: looked up one by one; famous ones nobody can trace to the person were left
+// out): [the line, who said it, where, the picture it stands on (SCN)]
+const HL_QUOTES = [
+  ["Hunger is the hardest part.", "Cristiano Ronaldo", "Netflix, on the Saudi Pro League, 2025", "fire"],
+  ["Suffer now, and live the rest of your life as a champion.", "Muhammad Ali", "Newsweek, 1978", "ring"],
+  ["Discipline is the most difficult thing.", "Cristiano Ronaldo", "Whoop podcast, 2024", "gym"],
+  ["Everyone wants to be Cristiano, but doing it is difficult.", "Cristiano Ronaldo", "Whoop podcast, 2024", "fire"],
+  ["Talent without work is nothing and work without talent is nothing.", "Cristiano Ronaldo", "Whoop podcast, 2024", "gym"],
+  ["I don't like going to the gym every day, no one does, but you have to do it.", "Cristiano Ronaldo", "Whoop podcast, 2024", "gym"],
+  ["We don't want to tell our dreams. We want to show them.", "Cristiano Ronaldo", "Twitter, 2012", "run"],
+  ["In my mind, I'm always the best.", "Cristiano Ronaldo", "BBC, 2015", "win"],
+  ["I have nothing in common with lazy people who blame others for their lack of success.", "Kobe Bryant", "2012", "road"],
+  ["Great things come from hard work and perseverance. No excuses.", "Kobe Bryant", "2012", "gym"],
+  ["We're not here just to take part; we're here to take over.", "Conor McGregor", "UFC Dublin, 2014", "ring"],
+  ["Timing beats speed, precision beats power.", "Conor McGregor", "UFC 194, 2015", "ring"],
+  ["If I want to make it I'll make it. If I want to do it I'll do it.", "Zlatan Ibrahimović", "ESPN, 2016", "road"],
+  ["I want to win the war in the morning.", "David Goggins", "Big Think", "run"],
+  ["Mental toughness is a lifestyle.", "David Goggins", "Big Think", "storm"],
+  ["I will not be out-worked, period.", "Will Smith", "Tavis Smiley Show, 2007", "gym"],
+  ["I can accept failure. Everyone fails at something. But I can't accept not trying.", "Michael Jordan", "I Can't Accept Not Trying, 1994", "win"],
+  ["Limits, like fears, are often just an illusion.", "Michael Jordan", "Hall of Fame speech, 2009", "peaks"],
+  ["That's what divides a champion from a non-champion: having the guts to go through the pain barrier.", "Arnold Schwarzenegger", "The Guardian, 2009", "gym"],
+  ["When something is important enough, you do it even if the odds are not in your favor.", "Elon Musk", "60 Minutes, 2012", "space"],
+  ["Everybody has plans until they get hit for the first time.", "Mike Tyson", "before the Biggs fight, 1987", "ring"],
+  ["If you no longer go for a gap that exists, you are no longer a racing driver.", "Ayrton Senna", "1990", "race"],
+  ["I really think a champion is defined not by their wins but by how they can recover when they fall.", "Serena Williams", "2012", "storm"],
+  ["It's not going to be an easy road, but hard work, dedication and you'll get there.", "Usain Bolt", "2019", "run"],
+  ["What we get out of our bodies is a direct result of what we put in.", "Tom Brady", "2017", "gym"],
+  ["A sound body keeps a sound mind.", "Joe Frazier", "New York Times, 2006", "gym"],
+  ["Dream as big as you can dream, and anything is possible.", "Michael Phelps", "Beijing, 2008", "space"],
+  ["The most important rule of trading is to play great defense, not great offense.", "Paul Tudor Jones", "Market Wizards, 1989", "chart"],
+  ["Don't be a hero. Don't have an ego.", "Paul Tudor Jones", "Market Wizards, 1989", "chart"],
+  ["The elements of good trading are cutting losses, cutting losses, and cutting losses.", "Ed Seykota", "2002", "chart"],
+  ["Risk no more than you can afford to lose, and also risk enough so that a win is meaningful.", "Ed Seykota", "Trend Following", "chart"],
+  ["It can be very expensive to try to convince the markets you are right.", "Ed Seykota", "Trend Following", "chart"],
+  ["The game taught me the game.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "chart"],
+  ["A stock operator has to fight a lot of expensive enemies within himself.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "chart"],
+  ["There is nothing like losing all you have in the world for teaching you what not to do.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "storm"],
+  ["Be fearful when others are greedy and greedy only when others are fearful.", "Warren Buffett", "letter to shareholders, 2004", "chart"],
+  ["Someone's sitting in the shade today because someone planted a tree a long time ago.", "Warren Buffett", "1991", "bloom"],
+  ["The safest way to try and get what you want is to try and deserve what you want.", "Charlie Munger", "USC, 2007", "city"],
+  ["Be stubborn on your vision but flexible on the details.", "Jeff Bezos", "The New Yorker, 2019", "space"],
+  ["There is no more dangerous illusion than the belief that one can get something for nothing.", "Bernard Baruch", "My Own Story, 1957", "chart"],
+  ["We suffer more often in imagination than in reality.", "Seneca", "Letters, 13", "storm"],
+  ["Because we do not dare, things are difficult.", "Seneca", "Letters, 104", "storm"],
+  ["Make me braver, make me calmer, make me the equal of Fortune, make me her superior.", "Seneca", "Letters, 116", "snow"],
+  ["Fire tries gold, misfortune tries brave men.", "Seneca", "On Providence", "fire"],
+  ["When a man does not know what harbour he is making for, no wind is the right wind.", "Seneca", "Letters, 71", "sail"],
+  ["Waste no more time arguing what a good man should be. Be one.", "Marcus Aurelius", "Meditations, 10.16", "road"],
+  ["If a thing is humanly possible, consider it to be within your reach.", "Marcus Aurelius", "Meditations, 6.19", "space"],
+  ["What stands in the way becomes the way.", "Marcus Aurelius", "Meditations, 5.20", "storm"],
+  ["I am rising to a man's work.", "Marcus Aurelius", "Meditations, 5.1", "run"],
+  ["Fortune favors the brave.", "Virgil", "Aeneid, Book 10", "win"],
+  ["They can because they think they can.", "Virgil", "Aeneid, Book 5", "space"],
+  ["What does not kill me, makes me stronger.", "Friedrich Nietzsche", "Twilight of the Idols", "fire"],
+  ["First say to yourself what you would be; and then do what you have to do.", "Epictetus", "Discourses, 3.23", "road"],
+  ["It is difficulties that show what men are.", "Epictetus", "Discourses, 1.24", "storm"],
+  ["If there is no struggle, there is no progress.", "Frederick Douglass", "1857", "storm"],
+  ["Well done is better than well said.", "Benjamin Franklin", "Poor Richard's Almanack, 1737", "gym"],
+  ["Chance favors the prepared mind.", "Louis Pasteur", "Lille, 1854", "peaks"],
+  ["The Way is in training.", "Miyamoto Musashi", "The Book of Five Rings", "snow"],
+  ["Keep your head when all about you are losing theirs.", "Rudyard Kipling", "If—, 1910", "storm"],
+  ["Fill the unforgiving minute with sixty seconds' worth of distance run.", "Rudyard Kipling", "If—, 1910", "run"],
+  ["We choose to go to the Moon in this decade and do the other things, not because they are easy, but because they are hard.", "John F. Kennedy", "Rice University, 1962", "space"],
+  ["Your time is limited, so don't waste it living someone else's life.", "Steve Jobs", "Stanford, 2005", "city"],
+  ["Stay hungry. Stay foolish.", "Whole Earth Catalog", "1974; Steve Jobs closed his Stanford speech with it, 2005", "fire"],
+  ["I've failed over and over and over again in my life. And that is why I succeed.", "Michael Jordan", "Nike advertisement", "win"],
+  ["Float like a butterfly, sting like a bee.", "Muhammad Ali", "The Guardian, 2016", "ring"],
+  ["I am the master of my fate: I am the captain of my soul.", "W. E. Henley", "Invictus, 1875", "sail"],
+  ["But I have promises to keep, and miles to go before I sleep.", "Robert Frost", "Stopping by Woods on a Snowy Evening", "snow"],
+  ["The best way out is always through.", "Robert Frost", "A Servant to Servants, 1914", "storm"],
+  ["To strive, to seek, to find, and not to yield.", "Alfred Tennyson", "Ulysses, 1842", "sail"],
+  ["Little strokes fell great oaks.", "Benjamin Franklin", "The Way to Wealth, 1758", "bloom"],
+  ["Genius is one per cent inspiration and ninety-nine per cent perspiration.", "Thomas Edison", "Harper's Magazine, 1932", "gym"],
+  ["A journey of a thousand miles begins with a single step.", "Laozi", "Tao Te Ching, 64", "road"],
+  ["Mastering others is strength; mastering yourself is true power.", "Laozi", "Tao Te Ching, 33", "snow"],
+  ["There is no easy way from the earth to the stars.", "Seneca", "Hercules Furens, 437", "space"],
+  ["While we are postponing, life speeds by.", "Seneca", "Letters, 1", "race"],
+  ["Do every act of your life as if it were the last.", "Marcus Aurelius", "Meditations, 2.5", "fire"],
+  ["Confine yourself to the present.", "Marcus Aurelius", "Meditations, 7.29", "bloom"],
+  ["Nothing great was ever achieved without enthusiasm.", "Ralph Waldo Emerson", "Circles, 1841", "fire"],
+  ["Shallow men believe in luck, believe in circumstances… Strong men believe in cause and effect.", "Ralph Waldo Emerson", "Worship, 1860", "chart"],
+  ["Never give in, never give in, never, never, never.", "Winston Churchill", "Harrow School, 1941", "storm"],
+  ["The credit belongs to the man who is actually in the arena…", "Theodore Roosevelt", "Sorbonne, 1910", "ring"],
+  ["The only thing we have to fear is fear itself.", "Franklin D. Roosevelt", "inaugural address, 1933", "storm"],
+  ["The investor's chief problem, and even his worst enemy, is likely to be himself.", "Benjamin Graham", "The Intelligent Investor", "chart"],
+  ["Price is what you pay; value is what you get.", "Warren Buffett", "letter to shareholders, 2008, after Ben Graham", "city"],
+  ["It never was my thinking that made the big money for me. It always was my sitting.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "chart"],
+  ["Do not pray for easy lives. Pray to be stronger men!", "Phillips Brooks", "Sermons", "gym"],
+  ["I'm not the next Usain Bolt or Michael Phelps. I'm the first Simone Biles.", "Simone Biles", "Rio, 2016", "win"],
+  ["Pressure is a privilege.", "Billie Jean King", "her book, 2008", "race"],
+  ["It ain't about how hard you hit. It's about how hard you can get hit and keep moving forward.", "Rocky Balboa", "Rocky Balboa, 2006", "ring"],
+  ["Our doubts are traitors, and make us lose the good we oft might win by fearing to attempt.", "William Shakespeare", "Measure for Measure, 1.4", "road"],
+  ["The things we have to learn before we can do them, we learn by doing them.", "Aristotle", "Nicomachean Ethics, 2.1", "gym"],
+  ["Do. Or do not. There is no try.", "Yoda", "The Empire Strikes Back, 1980", "space"],
+  ["Fall seven times, stand up eight.", "Japanese proverb", "nana korobi ya oki", "ring"],
+  ["I came, I saw, I conquered.", "Julius Caesar", "in Suetonius and Plutarch", "win"],
+];
+/* ---------- Projects and quotes (31 December 2026, his words: "i want to create this thing called basically like a project
+   … new years resolution … make one for me, the kimchi project", "on the home screen, the one with the widgets", "put
+   inspirational quotes", "add goals", "the background on that is just moving"). A project is a name, why he wants it, a time
+   and its goals (HlProjects on the day page); Home shows one at a time over a moving picture, and a quotes widget.
+
+   The moving pictures (Scn): pixel landscapes, each a still sky with up to three strips drawn once and slid sideways
+   for ever, by transform alone, so the page itself does nothing while they move. A strip repeats, and slides by exactly
+   one repeat. They stand still out of sight, in the gallery's previews, with reduced motion, and after a while with
+   nobody there (SCN_REST_MS; sooner once another app is in front), so a Mac left alone draws no frames for them */
+const scnUrl = (w, h, body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" shape-rendering="crispEdges">${body}</svg>`)}")`;
+const scnRnd = (seed) => { let s = seed; return () => (s = (s * 48271) % 2147483647) / 2147483647; };
+// a skyline in steps of `st` px: how high each step stands, from f(0 … 1) which comes back to where it began
+const scnLine = (w, h, st, f, fill) => {
+  let d = `M0 ${h}`;
+  for (let x = 0; x < w; x += st) d += `V${h - Math.round(f(x / w) / 4) * 4}H${x + st}`;
+  return `<path fill="${fill}" d="${d}V${h}Z"/>`;
+};
+const scnWave = (t, a, b, c) => Math.sin(2 * Math.PI * (a * t)) * 0.5 + Math.sin(2 * Math.PI * (b * t + 0.3)) * 0.3 + Math.sin(2 * Math.PI * (c * t + 0.7)) * 0.2;
+const scnStars = (w, h, n, size, fill, seed) => { const r = scnRnd(seed); return Array.from({ length: n }, () => `<rect x="${Math.floor((r() * (w - 8)) / 4) * 4}" y="${Math.floor((r() * h) / 4) * 4}" width="${size}" height="${size}" fill="${fill}" fill-opacity="${(0.35 + r() * 0.6).toFixed(2)}"/>`).join(""); };
+// a drawing in letters: each a square of `px`, in the colour the palette gives it
+const scnArt = (rows, pal, px, ox = 0, oy = 0) => rows.map((row, y) => [...row].map((ch, x) => (pal[ch] ? `<rect x="${ox + x * px}" y="${oy + y * px}" width="${px}" height="${px}" fill="${pal[ch]}"/>` : "")).join("")).join("");
+const scnDisc = (d, fill) => { const R = d / 2; let s = ""; for (let y = 0; y < d; y += 4) { const w = Math.round(Math.sqrt(Math.max(0, R * R - (y + 2 - R) ** 2)) / 4) * 4; if (w) s += `<rect x="${R - w}" y="${y}" width="${w * 2}" height="4" fill="${fill}"/>`; } return s; };
+// the climb: candles going up for ever. One repeat stands `SCN_RISE` higher than the last, so the strip slides down as it
+// slides along (six repeats: longer than the widest widget)
+const SCN_CW = 320, SCN_RISE = 64, SCN_CH = SCN_RISE * 6 + 110;
+const scnCandles = () => {
+  const n = [0, 12, 4, 20, 10, 2, 16, 26, 12, 6, 18, 32, 22, 10, 4, 10], H = SCN_CH;
+  let s = "";
+  for (let i = 0; i < 96; i++) {
+    const a = 20 + i * 4 + n[i % 16], b = 20 + (i + 1) * 4 + n[(i + 1) % 16], top = Math.max(a, b), low = Math.min(a, b), x = i * 20, col = b >= a ? "#2fd08a" : "#ff5d6c";
+    s += `<rect x="${x + 8}" y="${H - top - 8}" width="2" height="${top - low + 16}" fill="${col}"/><rect x="${x + 3}" y="${H - top}" width="12" height="${Math.max(4, top - low)}" fill="${col}"/>`;
+  }
+  return scnUrl(SCN_CW * 6, H, s);
+};
+const scnPeak = (t, list) => Math.max(...list.map(([at, top, slope]) => { const d = Math.min(Math.abs(t - at), 1 - Math.abs(t - at)); return top - d * slope; }), 18);
+const scnRange = (w, h, st, list, fill, cap, from) => {
+  let snow = "";
+  for (let x = 0; x < w; x += st) { const v = Math.round(scnPeak(x / w, list) / 4) * 4; if (v > from) snow += `<rect x="${x}" y="${h - v}" width="${st}" height="${Math.min(v - from, 8 + ((x / st) % 3) * 4)}" fill="${cap}"/>`; }
+  return scnLine(w, h, st, (t) => scnPeak(t, list), fill) + snow;
+};
+/* A picture is a recipe of parts (31 December 2026, his words: "make more animations according to the quote", "i can kind of
+   customize the animation myself … a basic and like advanced type", "presets … but i can also choose like what i want
+   animated, what i want moving"): a sky, a light, three strips (far, mid, front), a weather and a figure. A part is
+   { k: which drawing, m: how it moves, v: how fast (1 as drawn), o: how strong, x / y: where, z: how big }, all but k
+   optional. The ready-made ones (SCN) and his own (a project's `scene`, made in HlScene) are the same thing.
+   A drawing is made the first time it is shown (scnOnce) */
+const scnOnce = (f) => { const made = {}; return (a = "") => (made[a] ??= f(a)); };
+const scnRect = (x, y, w, h, fill, o) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${o ? ` fill-opacity="${o}"` : ""}/>`;
+// houses side by side to the end of the repeat, some windows lit
+const scnTown = (w, h, seed, lo, hi, wide, fill, lit, share) => {
+  const r = scnRnd(seed);
+  let s = "", x = 0;
+  while (x < w) {
+    const bw = Math.min(w - x, Math.round((wide + r() * wide) / 8) * 8), bh = Math.round((lo + r() * (hi - lo)) / 4) * 4;
+    s += scnRect(x, h - bh, bw, bh, fill) + (r() > 0.6 && bw >= 24 ? scnRect(x + 8, h - bh - 12, 4, 12, fill) : "");
+    for (let wy = h - bh + 8; wy < h - 12; wy += 12) for (let wx = x + 6; wx < x + bw - 7; wx += 10) if (r() < share) s += scnRect(wx, wy, 4, 6, lit, (0.45 + r() * 0.5).toFixed(2));
+    x += bw;
+  }
+  return s;
+};
+const scnFlame = (w, h, seed, k, cols) => cols.map((c, i) => scnLine(w, h, 8, (t) => (h - 14) * (1 - i * 0.3) * (0.55 + 0.42 * Math.abs(Math.sin(Math.PI * k * t + i + seed)) * (0.7 + 0.3 * Math.cos(2 * Math.PI * 3 * t))), c)).join("");
+// a strip: its picture, how wide one repeat is, its height, seconds a repeat, how far up it stands (b) or down (t); `feet`: how
+// high somebody stands on it; `m`: how it moves unless said (left when it doesn't say)
+const SCN_STRIP = {
+  hills: { name: "Hills", bg: scnOnce(() => scnUrl(480, 120, scnLine(480, 120, 8, (t) => 66 + 44 * scnWave(t, 1, 2, 3), "#0b1024"))), w: 480, h: 120, s: 90, b: 22, o: 0.42 },
+  trees: { name: "Trees", bg: scnOnce(() => scnUrl(400, 90, scnLine(400, 90, 8, (t) => 42 + 26 * scnWave(t, 1, 3, 4), "#0b1024") + [60, 190, 330].map((x, i) => `<rect x="${x}" y="${20 + i * 6}" width="4" height="40" fill="#0b1024"/><rect x="${x - 8}" y="${8 + i * 6}" width="20" height="22" fill="#0b1024"/><rect x="${x - 4}" y="${2 + i * 6}" width="12" height="8" fill="#0b1024"/>`).join(""))), w: 400, h: 90, s: 34, b: 18, o: 0.72 },
+  path: { name: "Path", bg: scnOnce(() => scnUrl(160, 28, `<rect width="160" height="28" fill="#0a0e1e"/><rect width="160" height="4" fill="#39406b"/><rect x="16" y="14" width="36" height="4" fill="#5a628f"/><rect x="96" y="14" width="36" height="4" fill="#5a628f"/>`)), w: 160, h: 28, s: 5.2, b: 0, feet: 25 },
+  specks: { name: "Specks", bg: scnOnce(() => scnUrl(400, 240, scnStars(400, 240, 22, 4, "#d9ffe9", 77))), w: 400, h: 240, s: 160, b: 60, o: 0.5 },
+  candles: { name: "Candles", bg: scnOnce(scnCandles), w: SCN_CW, rise: SCN_RISE, wide: SCN_CW * 6, h: SCN_CH, s: 26, b: 0, o: 0.8 },
+  clouds: { name: "Clouds", bg: scnOnce(() => scnUrl(640, 90, [[40, 20, 1], [300, 52, 0.7], [470, 8, 0.9]].map(([x, y, o]) => `<g fill="#ffffff" fill-opacity="${(0.28 * o).toFixed(2)}"><rect x="${x}" y="${y + 12}" width="112" height="12"/><rect x="${x + 20}" y="${y + 4}" width="64" height="8"/><rect x="${x + 36}" y="${y - 4}" width="28" height="8"/></g>`).join(""))), w: 640, h: 90, s: 110, t: 14 },
+  range: { name: "Mountains", bg: scnOnce(() => scnUrl(560, 190, scnRange(560, 190, 8, [[0.16, 150, 520], [0.42, 112, 460], [0.72, 182, 560]], "#33426b", "#e9eefb", 104))), w: 560, h: 190, s: 90, b: 0, o: 0.9 },
+  foot: { name: "Foothills", bg: scnOnce(() => scnUrl(440, 100, scnRange(440, 100, 8, [[0.2, 84, 330], [0.55, 62, 280], [0.85, 92, 350]], "#141c38", "#141c38", 999))), w: 440, h: 100, s: 38, b: 0, feet: 44 },
+  sea1: { name: "Sea", bg: scnOnce(() => scnUrl(240, 84, scnLine(240, 84, 8, (t) => 66 + 12 * Math.sin(2 * Math.PI * 2 * t), "#24508a"))), w: 240, h: 84, s: 17, b: 0, o: 0.85 },
+  sea2: { name: "Waves", bg: scnOnce(() => scnUrl(200, 62, scnLine(200, 62, 8, (t) => 46 + 11 * Math.sin(2 * Math.PI * 2 * t), "#173a6c"))), w: 200, h: 62, s: 11, b: 0 },
+  sea3: { name: "Waves", bg: scnOnce(() => scnUrl(160, 40, scnLine(160, 40, 8, (t) => 26 + 9 * Math.sin(2 * Math.PI * 2 * t), "#0d2347"))), w: 160, h: 40, s: 7, b: 0, feet: 24 },
+  stars: { name: "Stars", bg: scnOnce(() => scnUrl(400, 300, scnStars(400, 300, 34, 4, "#b8c0ff", 11))), w: 400, h: 300, s: 120, t: 0, o: 0.7 },
+  stars2: { name: "Near stars", bg: scnOnce(() => scnUrl(520, 300, scnStars(520, 300, 14, 6, "#ffffff", 29))), w: 520, h: 300, s: 40, t: 0 },
+  skyline: { name: "Skyline", bg: scnOnce(() => scnUrl(560, 170, scnTown(560, 170, 41, 60, 160, 28, "#1a2149", "#ffd98a", 0.16))), w: 560, h: 170, s: 95, b: 16 },
+  towers: { name: "Buildings", bg: scnOnce(() => scnUrl(480, 120, scnTown(480, 120, 97, 34, 108, 36, "#0b1026", "#ffd166", 0.34))), w: 480, h: 120, s: 40, b: 18 },
+  street: { name: "Street", bg: scnOnce(() => scnUrl(160, 30, scnRect(0, 0, 160, 30, "#171b2c") + scnRect(0, 0, 160, 4, "#4a5170") + scnRect(20, 16, 48, 4, "#d9c36a") + scnRect(100, 16, 48, 4, "#d9c36a"))), w: 160, h: 30, s: 5.2, b: 0, feet: 26 },
+  fence: { name: "Barrier", bg: scnOnce(() => scnUrl(128, 34, [0, 1, 2, 3].map((i) => scnRect(i * 32, 8, 32, 12, i % 2 ? "#f1f3f8" : "#e5484d")).join("") + scnRect(0, 20, 128, 14, "#11152a") + scnRect(0, 4, 128, 4, "#8b93b5"))), w: 128, h: 34, s: 2.4, b: 38 },
+  track: { name: "Race track", bg: scnOnce(() => scnUrl(192, 40, scnRect(0, 0, 192, 40, "#23262f") + scnRect(0, 0, 192, 4, "#5d6372") + scnRect(16, 22, 72, 4, "#e9ecf3") + scnRect(112, 22, 72, 4, "#e9ecf3"))), w: 192, h: 40, s: 1.5, b: 0, feet: 14 },
+  grass: { name: "Grass", bg: scnOnce(() => { const r = scnRnd(5); return scnUrl(200, 34, scnRect(0, 8, 200, 26, "#22482f") + scnRect(0, 8, 200, 6, "#4f8f4e") + Array.from({ length: 16 }, () => scnRect(Math.floor(r() * 49) * 4, 4, 4, 6, "#6db163")).join("")); }), w: 200, h: 34, s: 12, b: 0, feet: 24 },
+  snowy: { name: "Snowfield", bg: scnOnce(() => scnUrl(320, 44, scnLine(320, 44, 8, (t) => 30 + 8 * scnWave(t, 1, 2, 3), "#dfe7f7") + scnLine(320, 44, 8, (t) => 16 + 7 * scnWave(t, 2, 3, 1), "#b9c7e6"))), w: 320, h: 44, s: 13, b: 0, feet: 26 },
+  blaze: { name: "Big flames", bg: scnOnce(() => scnUrl(240, 130, scnFlame(240, 130, 0.4, 5, ["#a8261c", "#d94a1e"]))), w: 240, h: 130, s: 6, b: 0, o: 0.7, m: "right", feet: 10 },
+  flames: { name: "Flames", bg: scnOnce(() => scnUrl(200, 74, scnFlame(200, 74, 1.1, 6, ["#f2701d", "#ffb13d", "#ffe28a"]))), w: 200, h: 74, s: 3.4, b: 0, feet: 10 },
+  crowd: { name: "Crowd", bg: scnOnce(() => { const r = scnRnd(63), c = ["#3a3560", "#4b3a63", "#2e3a66", "#5a3b52"]; return scnUrl(320, 84, [0, 1, 2].map((row) => Array.from({ length: 20 }, (_, i) => { const x = i * 16 + (row % 2) * 8 - 4, y = row * 18 + Math.floor(r() * 3) * 4, f = c[Math.floor(r() * 4)]; return scnRect(x + 2, y, 8, 8, f) + scnRect(x - 1, y + 8, 14, 80, f); }).join("")).join("")); }), w: 320, h: 84, s: 60, b: 20, o: 0.8, m: "hop" },
+  ropes: { name: "Ring ropes", bg: scnOnce(() => scnUrl(640, 84, [["#e5484d", 8], ["#f1f3f8", 28], ["#4f7fe0", 48]].map(([c, y]) => scnRect(0, y, 640, 4, c)).join("") + scnRect(292, 0, 12, 84, "#c9cfdd") + scnRect(288, 4, 20, 52, "#e5484d"))), w: 640, h: 84, s: 60, b: 18, m: "still" },
+  mat: { name: "Ring floor", bg: scnOnce(() => scnUrl(160, 28, scnRect(0, 0, 160, 28, "#3a5fae") + scnRect(0, 0, 160, 6, "#dfe5f3"))), w: 160, h: 28, s: 10, b: 0, m: "still", feet: 24 },
+  racks: { name: "Weight racks", bg: scnOnce(() => scnUrl(280, 96, [0, 140].map((x) => scnRect(x + 10, 0, 6, 96, "#39415f") + scnRect(x + 118, 0, 6, 96, "#39415f") + [18, 50].map((y) => scnRect(x + 10, y + 16, 114, 4, "#525c80") + [0, 1, 2, 3].map((i) => scnRect(x + 22 + i * 25, y, 6, 16, "#aab3cc") + scnRect(x + 28 + i * 25, y + 6, 6, 4, "#77809c") + scnRect(x + 34 + i * 25, y, 6, 16, "#aab3cc")).join("")).join("")).join(""))), w: 280, h: 96, s: 40, b: 20, o: 0.55, m: "still" },
+  floor: { name: "Gym floor", bg: scnOnce(() => scnUrl(160, 28, scnRect(0, 0, 160, 28, "#14182a") + scnRect(0, 0, 160, 4, "#444d70") + scnRect(78, 4, 4, 24, "#1e2439"))), w: 160, h: 28, s: 10, b: 0, m: "still", feet: 25 },
+};
+// the weathers: a tile that repeats both ways and slides by exactly one repeat; `up`: it rises
+const scnBits = (w, h, n, seed, cols, sizes) => { const r = scnRnd(seed); return Array.from({ length: n }, () => { const z = sizes[Math.floor(r() * sizes.length)]; return scnRect(Math.floor((r() * (w - 8)) / 2) * 2, Math.floor((r() * (h - 8)) / 2) * 2, z, z, cols[Math.floor(r() * cols.length)], (0.55 + r() * 0.45).toFixed(2)); }).join(""); };
+const scnRain = (w, h, n, seed, way) => { const r = scnRnd(seed); return Array.from({ length: n }, () => { const x = 14 + Math.floor(r() * (w - 28)), y = Math.floor(r() * (h - 30)); return [0, 1, 2, 3].map((i) => scnRect(x + (way === "right" ? i : -i) * 2, y + i * 6, 2, 6, "#bcd2ff", 0.55)).join(""); }).join(""); };
+const SCN_AIR = {
+  rain: { name: "Rain", layers: [{ bg: scnOnce((way) => scnUrl(160, 480, scnRain(160, 480, 26, 7, way))), w: 160, h: 480, s: 0.95 }, { bg: scnOnce((way) => scnUrl(120, 360, scnRain(120, 360, 12, 19, way))), w: 120, h: 360, s: 0.6 }] },
+  snow: { name: "Snow", layers: [{ bg: scnOnce(() => scnUrl(200, 320, scnBits(200, 320, 26, 3, ["#ffffff"], [2, 4]))), w: 200, h: 320, s: 16 }, { bg: scnOnce(() => scnUrl(260, 340, scnBits(260, 340, 14, 8, ["#ffffff"], [4, 6]))), w: 260, h: 340, s: 9 }] },
+  embers: { name: "Embers", up: true, layers: [{ bg: scnOnce(() => scnUrl(180, 320, scnBits(180, 320, 15, 12, ["#ffb13d", "#ff7a2f", "#ffe28a"], [2, 4]))), w: 180, h: 320, s: 9 }, { bg: scnOnce(() => scnUrl(240, 340, scnBits(240, 340, 8, 31, ["#ffd166"], [4]))), w: 240, h: 340, s: 5.5 }] },
+  petals: { name: "Petals", layers: [{ bg: scnOnce(() => scnUrl(300, 300, scnBits(300, 300, 16, 21, ["#ffc2d6", "#ff9dbd", "#ffe3ec"], [4]))), w: 300, h: 300, s: 15 }, { bg: scnOnce(() => scnUrl(380, 320, scnBits(380, 320, 9, 44, ["#ffb3cc", "#ffd7e4"], [6]))), w: 380, h: 320, s: 10 }] },
+  confetti: { name: "Confetti", layers: [{ bg: scnOnce(() => scnUrl(160, 320, scnBits(160, 320, 16, 15, ["#ffd166", "#ff5d6c", "#3ddc97", "#4fb3ff"], [4]))), w: 160, h: 320, s: 7 }, { bg: scnOnce(() => scnUrl(240, 340, scnBits(240, 340, 11, 52, ["#ffd166", "#ffffff", "#b9a5ff"], [6]))), w: 240, h: 340, s: 5 }] },
+};
+const SCN_LIGHT = {
+  auto: { name: "Sun or moon", w: 56, h: 56, x: 90, y: 60 }, sun: { name: "Sun", w: 56, h: 56, x: 90, y: 60, bg: scnOnce(() => scnUrl(56, 56, scnDisc(56, "#ffd166"))) },
+  moon: { name: "Moon", w: 56, h: 56, x: 90, y: 60, bg: scnOnce(() => scnUrl(56, 56, scnDisc(56, "#f3efd6"))) },
+  big: { name: "Low sun", cls: "big", w: 120, h: 120, x: 80, y: 20, bg: scnOnce(() => scnUrl(120, 120, scnDisc(120, "#ffce7a"))) },
+  planet: { name: "Planet", cls: "planet", w: 96, h: 96, x: 90, y: 75, bg: scnOnce(() => scnUrl(96, 96, scnDisc(96, "#7a5cd6"))) },
+  // (two soft flashes, then dark for the rest of its nine seconds)
+  bolt: { name: "Lightning", cls: "bolt", w: 56, h: 132, x: 78, y: 90, m: "bolt", bg: scnOnce(() => scnUrl(56, 132, [[28, 0], [24, 12], [20, 24], [16, 36], [28, 44], [32, 48], [28, 60], [24, 72], [20, 84], [16, 96], [12, 108], [8, 120]].map(([x, y]) => scnRect(x, y, 12, 12, "#fff3c4")).join(""))) },
+};
+// the figures: drawings of `n` steps side by side, one after another every `s` seconds; `fly`: it does not stand on the ground
+const SCN_PAL = { H: "#2a1c18", S: "#e9b489", B: "#ff6b4a", P: "#2f3f6b", K: "#f4f1e8", R: "#ff5d6c", W: "#eef1f6", D: "#171b2b", g: "#b9c1d6", Y: "#ffd166", L: "#fff1bf", M: "#8a6242", T: "#6b4632", F: "#ffb13d", Q: "#ffe3ec", V: "#4fb3ff" };
+const scnFrames = (frames, pal) => { const w = frames[0][0].length * 4, h = frames[0].length * 4; return scnUrl(w * frames.length, h, frames.map((f, i) => scnArt(f, { ...SCN_PAL, ...pal }, 4, i * w)).join("")); };
+// four steps of a walk, side by side
+const scnWalker = (pal) => {
+  const up = ["....HHHH....", "...HHHHH....", "...HSSSS....", "....SSSS....", "....BBB.....", "...BBBBB....", "..SBBBBBS...", "...BBBB.....", "....BBB....."];
+  const in_ = [...up.slice(0, 5), "....BBBB....", "....BBSB....", "....BBB.....", "....BBB....."];
+  const wide = ["....PPP.....", "...PPPPP....", "..PPP.PPP...", ".PPP...PPP..", ".PP.....PP..", "KKK.....KKK."];
+  const pass = ["....PPP.....", "....PPPP....", "....PP.PP...", "...PP..PP...", "..KK...PP...", ".......KKK.."], tall = ["....PPP.....", "....PPP.....", "....PPP.....", "....PP......", "....PP......", "....KKK....."];
+  return scnFrames([[...up, ...wide], [...in_, ...pass], [...up, ...wide], [...in_, ...tall]], pal);
+};
+const scnLifter = () => {
+  const no = "......................", legs = ["........BBBBBB........", "........BBBBBB........", "........PPPPPP........", "........PPPPPP........", ".......PPP..PPP.......", ".......PP....PP.......", ".......SS....SS.......", ".......SS....SS.......", "......KKK....KKK......"];
+  const top = ["DD..................DD", "DDggggggggggggggggggDD", "DD....S........S....DD", "......S..HHHH..S......", "......SS.SSSS.SS......", ".......S.SSSS.S.......", ".......BBBBBBBB.......", "........BBBBBB........"];
+  const mid = [no, no, no, "DD.......HHHH.......DD", "DDggggggggggggggggggDD", "DD....SS.SSSS.SS....DD", ".......BBBBBBBB.......", "........BBBBBB........"];
+  const low = [no, no, no, ".........HHHH.........", ".........SSSS.........", "DD.......SSSS.......DD", "DDgggggSggggggSgggggDD", "DD....SSBBBBBBSS....DD"];
+  return scnFrames([low, mid, top, top, mid, low].map((f) => [...f, ...legs]), { B: "#ffd166", D: "#d5dbea", g: "#8f98b3" });
+};
+const scnBoxer = () => {
+  const legs = ["....PPPP........", "....PPPPP.......", "...PPP.PPP......", "...SS...SS......", "..SS....SS......", "..SS.....SS.....", "..KK.....KKK...."], no = "................";
+  const guard = ["....HHHH........", "....HSSS........", "....SSSS.RR.....", "....SSSS.RRR....", ".....SS.SRR.....", "...SSSSSSS.RR...", "...SSSSSSSSRRR..", "...SSSSSS..RR...", "....SSSS........"];
+  const jab = ["....HHHH........", "....HSSS........", "....SSSS........", "....SSSS.....RR.", ".....SS.SSSSSRRR", "...SSSSSSSS..RR.", "...SSSSSRR......", "...SSSSSRR......", "....SSSS........"];
+  return scnFrames([[...guard, ...legs], [no, ...guard, ...legs.slice(0, 3), ...legs.slice(4)], [...guard, ...legs], [...jab, ...legs]], { P: "#e5484d", R: "#ff5d6c" });
+};
+const scnCar = () => {
+  const top = ["DD......................", "DD.......WW.............", "DRRR....RRKKR...........", ".RRRRRRRRRRRRRRRRR......", ".RRRRRRRRRRRRRRRRRRRRR.."];
+  return scnFrames([[...top, ".DDDDRRRRRRRRRRRRDDDDRR.", ".DgDDWWWWWWWWWWWWDgDDWWW", ".DDDD............DDDD..."], [...top, ".DDDDRRRRRRRRRRRRDDDDRR.", ".DDgDWWWWWWWWWWWWDDgDWWW", ".DDDD............DDDD..."]], { K: "#4fb3ff" });
+};
+const SCN_WHO = {
+  walk: { name: "Walker", bg: scnOnce(() => scnWalker()), w: 48, h: 60, n: 4, s: 0.68 },
+  run: { name: "Runner", bg: scnOnce(() => scnWalker({ B: "#4fb3ff", P: "#1c2238", K: "#ffd166" })), w: 48, h: 60, n: 4, s: 0.4 },
+  lift: { name: "Lifter", bg: scnOnce(scnLifter), w: 88, h: 68, n: 6, s: 3 },
+  box: { name: "Boxer", bg: scnOnce(scnBoxer), w: 64, h: 64, n: 4, s: 1.3 },
+  car: { name: "Race car", bg: scnOnce(scnCar), w: 96, h: 32, n: 2, s: 0.16, m: "sway" },
+  boat: { name: "Boat", bg: scnOnce(() => scnFrames([["........M.........", "........MW........", "........MWW.......", "......WWMWWW......", ".....WWWMWWWW.....", "....WWWWMWWWWW....", "...WWWWWMWWWWWW...", "..WWWWWWMWWWWWWW..", "........M.........", "RRRRRRRRRRRRRRRRRR", ".MMMMMMMMMMMMMMMM.", "..MMMMMMMMMMMMMM..", "...MMMMMMMMMMMM..."]])), w: 72, h: 52, n: 1, m: "float" },
+  tree: { name: "Blossom tree", bg: scnOnce(() => scnFrames([["......PPPPPP..........", "....PPPPPPPPPP........", "...PPPQPPPPPPPPP......", "..PPPPPPPPPQPPPPPP....", ".PPPPPPPPPPPPPPPPPPP..", ".PPQPPPPPPPPPPQPPPPPP.", "PPPPPPPPPPPPPPPPPPPPPP", "PPPPPPQPPPPPPPPPPQPPP.", ".PPPPPPPPPPPPPPPPPPPP.", "..PPPP.TTPPPPTT.PPPP..", "........TT..TT........", ".........TTTT.........", ".........TTT..........", ".........TTT..........", ".........TTT..........", "........TTTT..........", ".......TTTTTT........."]], { P: "#ff9dbd" })), w: 88, h: 68, n: 1 },
+  cup: { name: "Trophy", bg: scnOnce(() => scnFrames([["..YYYYYYYYYY..", "YYYYYYYYYYYYYY", "Y.YYLYYYYYYY.Y", "Y.YYLYYYYYYY.Y", "YYYYLYYYYYYYYY", "..YYYYYYYYYY..", "...YYYYYYYY...", "....YYYYYY....", "......YY......", "......YY......", ".....YYYY.....", "...TTTTTTTT...", "...TTTTTTTT..."]])), w: 56, h: 52, n: 1, m: "pulse" },
+  rocket: { name: "Rocket", bg: scnOnce(() => scnFrames([["...RR.........", "...RRR........", "...WWWWWWW....", "FFWWWWWWWWWW..", "FFWWWWVVWWWWWR", "FFWWWWVVWWWWWR", "FFWWWWWWWWWW..", "...WWWWWWW....", "...RRR........", "...RR........."]])), w: 56, h: 40, n: 1, m: "float", fly: true },
+  eagle: { name: "Eagle", bg: scnOnce(() => scnFrames([["...DD...........", "...DDD..........", "....DDDD........", ".....DDDD...WW..", "D...DDDDDDDWWWYY", "DDDDDDDDDDDDWW..", ".DD.DDDDDDD.....", "................", "................"], ["................", "................", "................", "............WW..", "D...DDDDDDDWWWYY", "DDDDDDDDDDDDWW..", ".DD..DDDDDD.....", ".....DDDD.......", "....DDD........."]], { D: "#a97a52" })), w: 64, h: 36, n: 2, s: 0.8, m: "float", fly: true },
+};
+// how a thing can move: the keyframes, seconds a round, its pace. A strip slides or hops; a light and a figure take the rest
+const SCN_MOVE = { left: ["scnGo", 0, "linear"], right: ["scnGo", 0, "linear"], hop: ["scnHop", 1.5, "ease-in-out"], float: ["scnBob", 4.6, "ease-in-out"], sway: ["scnSway", 5.5, "ease-in-out"], pulse: ["scnPulse", 3.2, "ease-in-out"], cross: ["scnCross", 16, "linear"], bolt: ["scnBolt", 9, "linear"] };
+const SCN_MOVE_SAY = { still: "Still", left: "To the left", right: "To the right", hop: "Hop", float: "Float", sway: "Side to side", pulse: "Pulse", cross: "Across" };
+const SCN_SKY = { hour: ["Time of day", "#ffb085"], dawn: ["Dawn", "#ffb085"], day: ["Day", "#a8e0e6"], dusk: ["Dusk", "#ffb085"], night: ["Night", "#b9c8ff"], chart: ["Green", "#4fe0a0"], peaks: ["Cold", "#b9c8ff"], sea: ["Sunset", "#ffc07a"], space: ["Deep space", "#b9a5ff"], storm: ["Storm", "#a9bfe6"], ember: ["Ember", "#ff9a5a"], iron: ["Steel", "#ffd166"], ring: ["Arena", "#ff9aa5"], gold: ["Gold", "#ffd166"], city: ["City", "#a9b8ff"], bloom: ["Blossom", "#ffb3cc"] };
+const SCN = {
+  road: { name: "Walk", sky: "hour", light: { k: "auto" }, far: { k: "hills" }, mid: { k: "trees" }, front: { k: "path" }, who: { k: "walk" } },
+  chart: { name: "Climb", sky: "chart", light: { k: "moon" }, far: { k: "specks" }, mid: { k: "candles" } },
+  peaks: { name: "Peaks", sky: "peaks", far: { k: "clouds" }, mid: { k: "range" }, front: { k: "foot" } },
+  sea: { name: "Sea", sky: "sea", light: { k: "big" }, far: { k: "sea1" }, mid: { k: "sea2" }, front: { k: "sea3" } },
+  space: { name: "Space", sky: "space", light: { k: "planet" }, far: { k: "stars" }, mid: { k: "stars2" }, who: { k: "rocket" } },
+  run: { name: "Run", sky: "dawn", light: { k: "sun" }, far: { k: "skyline" }, mid: { k: "trees", v: 2 }, front: { k: "path", v: 2.2 }, who: { k: "run" } },
+  storm: { name: "Storm", sky: "storm", light: { k: "bolt" }, far: { k: "hills" }, mid: { k: "trees" }, front: { k: "path" }, air: { k: "rain" }, who: { k: "walk" } },
+  fire: { name: "Fire", sky: "ember", far: { k: "hills" }, mid: { k: "blaze" }, front: { k: "flames" }, air: { k: "embers" } },
+  gym: { name: "Iron", sky: "iron", mid: { k: "racks" }, front: { k: "floor" }, who: { k: "lift" } },
+  ring: { name: "Ring", sky: "ring", far: { k: "crowd" }, mid: { k: "ropes" }, front: { k: "mat" }, who: { k: "box" } },
+  win: { name: "Champion", sky: "gold", far: { k: "crowd" }, front: { k: "floor" }, air: { k: "confetti" }, who: { k: "cup" } },
+  race: { name: "Race", sky: "dusk", light: { k: "sun" }, far: { k: "skyline", v: 2.5 }, mid: { k: "fence" }, front: { k: "track" }, who: { k: "car" } },
+  city: { name: "City", sky: "city", light: { k: "moon" }, far: { k: "skyline" }, mid: { k: "towers" }, front: { k: "street" } },
+  bloom: { name: "Blossom", sky: "bloom", light: { k: "sun" }, far: { k: "clouds" }, mid: { k: "hills", v: 0.8 }, front: { k: "grass", m: "still" }, air: { k: "petals" }, who: { k: "tree" } },
+  snow: { name: "Snow", sky: "night", light: { k: "moon" }, far: { k: "range" }, front: { k: "snowy" }, air: { k: "snow" }, who: { k: "walk" } },
+  sail: { name: "Sail", sky: "night", light: { k: "moon" }, far: { k: "stars" }, mid: { k: "sea2" }, front: { k: "sea3" }, who: { k: "boat" } },
+};
+const scnHue = (sc) => (SCN_SKY[(sc || SCN.road).sky] || SCN_SKY.hour)[1];
+// a line's picture, from its words: what a line of his own stands on (the app's have theirs written beside them)
+const SCN_WORDS = [["ring", /\b(fight|fighter|punch|hit|box|boxing|beat)/i], ["gym", /\b(gym|train|lift|strong|strength|body|muscle|sweat|work)/i], ["race", /\b(fast|speed|race|racing|quick|drive)/i], ["run", /\b(run|running|morning|early|wake|chase|minute)/i],
+  ["chart", /\b(trad|market|risk|stock|chart|candle|profit|loss)/i], ["city", /\b(money|rich|city|build|empire|business|million)/i], ["win", /\b(win|winner|champion|best|great|gold|success|victor)/i], ["fire", /\b(fire|burn|hunger|hungry|passion|obsess)/i],
+  ["storm", /\b(storm|rain|hard|pain|suffer|struggle|fear|fail|fall)/i], ["space", /\b(star|moon|space|dream|sky|limit)/i], ["sail", /\b(sea|ocean|wind|sail|ship|wave)/i], ["peaks", /\b(mountain|climb|top|peak|rise|high)/i], ["bloom", /\b(grow|seed|tree|patien|time|plant)/i], ["snow", /\b(calm|quiet|peace|cold|alone|mind)/i]];
+const scnFor = (t) => (SCN_WORDS.find(([, re]) => re.test(t)) || ["road"])[0];
+// the walk's sky is the hour's
+const scnHour = (h) => (h >= 5 && h < 8 ? "dawn" : h >= 8 && h < 17 ? "day" : h >= 17 && h < 20 ? "dusk" : "night");
+const SCN_REST_MS = 180000, SCN_AWAY_MS = 45000;
+const scnRest = { n: 0, at: 0, t: 0, on: false };
+const scnSet = (on) => { if (scnRest.on !== on) { scnRest.on = on; document.documentElement.classList.toggle("scn-rest", on); } };
+const scnWake = () => { scnRest.at = performance.now(); scnSet(false); };
+const scnLook = () => { if (performance.now() - scnRest.at > (document.hasFocus() ? SCN_REST_MS : SCN_AWAY_MS)) scnSet(true); };
+const SCN_EARS = ["pointermove", "pointerdown", "wheel", "keydown", "focus"];
+const scnHold = () => {
+  if (!scnRest.n++) { scnWake(); SCN_EARS.forEach((e) => window.addEventListener(e, scnWake, { passive: true })); scnRest.t = setInterval(scnLook, 10000); }
+  return () => { if (!--scnRest.n) { clearInterval(scnRest.t); SCN_EARS.forEach((e) => window.removeEventListener(e, scnWake)); scnSet(false); } };
+};
+// `scene`: his own recipe, over `look`'s. `who` false leaves the figure out (no room for him); `side` stands him right
+const Scn = memo(({ look, scene, still, th, who = true, side, dim, cls = "" }) => {
+  const ref = useRef(null), sc = scene || SCN[look] || SCN.road, clock = sc.sky === "hour", pace = sc.pace || 1;
+  const [hour, setHour] = useState(() => scnHour(new Date().getHours()));
+  useEffect(() => {
+    if (still || th || !clock) return undefined;
+    const t = setInterval(() => setHour(scnHour(new Date().getHours())), 60000);
+    return () => clearInterval(t);
+  }, [still, th, clock]);
+  const sky = clock ? hour : sc.sky;
+  useEffect(() => {
+    if (still || th) return undefined;
+    const el = ref.current, io = new IntersectionObserver((es) => el.classList.toggle("off", !es[es.length - 1].isIntersecting)), drop = scnHold();
+    io.observe(el);
+    return () => { io.disconnect(); drop(); };
+  }, [still, th]);
+  // a new speed or the other way round goes on from where the part stood: by itself the engine jumps, as it keeps the time
+  // and not the place
+  const ran = useRef({});
+  useLayoutEffect(() => {
+    const was = ran.current, now = (ran.current = {});
+    if (th) return;
+    for (const el of ref.current.querySelectorAll("[data-d]")) {
+      const n = el.dataset.n, d = Number(el.dataset.d), o = was[n];
+      now[n] = { el, d };
+      if (!o || o.el !== el || o.d === d || !d || !o.d) continue;
+      const a = el.getAnimations()[0], len = Math.abs(o.d) * 1000;
+      if (!a) continue;
+      const at = ((Number(a.currentTime) || 0) % len) / len;
+      a.currentTime = (o.d * d < 0 ? 1 - at : at) * Math.abs(d) * 1000;
+    }
+  }, [sc]);
+  // a part's movement as a style; `s`: seconds a round of its own (a strip's repeat)
+  const go = (n, p, m, s) => {
+    const mv = SCN_MOVE[m], d = mv ? +((mv[1] || s) / ((p.v || 1) * pace)).toFixed(3) : 0;
+    return { "data-n": n, "data-d": m === "right" ? -d : d, style: mv ? { animationName: mv[0], animationDuration: `${d}s`, animationTimingFunction: mv[2], animationDirection: m === "right" ? "reverse" : undefined } : { animationName: "none" } };
+  };
+  const strip = (n) => {
+    const p = sc[n], l = p && SCN_STRIP[p.k];
+    if (!l) return null;
+    const g = go(n, p, p.m || l.m || "left", l.s), y = p.y || 0;
+    return <i key={n + p.k} {...g} style={{ backgroundImage: l.bg(), width: l.wide || `calc(100% + ${l.w}px)`, height: l.h, opacity: (l.o || 1) * (p.o || 1), ...(l.t !== undefined ? { top: l.t - y } : { bottom: l.b + y }),
+                                            "--sx": `${-l.w}px`, "--sy": `${l.rise || 0}px`, ...g.style }} />;
+  };
+  const L = sc.light && SCN_LIGHT[sc.light.k], lp = sc.light, A = sc.air && SCN_AIR[sc.air.k], W = who && sc.who && SCN_WHO[sc.who.k], wp = sc.who;
+  const lg = L && go("light", lp, lp.m || L.m || "still"), wg = W && go("who", wp, wp.m || W.m || "still");
+  const way = A && sc.air.m === "right" ? "right" : "left";
+  const at = (x, y, w, h, up = 0) => ({ left: `calc(${x}% - ${(w * x) / 100}px)`, right: "auto", top: "auto", bottom: `calc(${up}px + (100% - ${h + up}px) * ${y / 100})` });
+  const ground = sc.front && SCN_STRIP[sc.front.k], feet = ground ? (ground.feet || 0) + (sc.front.y || 0) : 8, z = (wp && wp.z) || 1;
+  const across = (g) => g["data-d"] && g.style.animationName === "scnCross";
+  return (
+    <div ref={ref} className={`scn sky-${sky}${still ? " off" : ""}${th ? " th" : ""}${dim ? " dim" : ""}${side ? " side" : ""}${cls}`} data-dk="" aria-hidden="true">
+      {L && <b key={lp.k} {...lg} className={`scn-disc ${L.cls || ""}`} style={{ backgroundImage: (L.bg || SCN_LIGHT[sky === "night" ? "moon" : "sun"].bg)(), ...(lp.o ? { opacity: lp.o } : {}),
+          ...(lp.x !== undefined || lp.y !== undefined || across(lg) ? at(across(lg) ? 0 : lp.x ?? L.x, lp.y ?? L.y, L.w, L.h) : {}), ...lg.style }} />}
+      {strip("far")}{strip("mid")}{strip("front")}
+      {A && A.layers.map((l, i) => (
+        <i key={`${sc.air.k}${way}${i}`} data-n={`air${i}`} data-d={+(l.s / ((sc.air.v || 1) * pace)).toFixed(3)}
+           style={{ backgroundImage: l.bg(way), backgroundRepeat: "repeat", left: way === "right" ? -l.w : 0, top: A.up ? 0 : -l.h, width: `calc(100% + ${l.w}px)`, height: `calc(100% + ${l.h}px)`, opacity: sc.air.o,
+                    "--sx": `${way === "right" ? l.w : -l.w}px`, "--sy": `${A.up ? -l.h : l.h}px`, animationDuration: `${+(l.s / ((sc.air.v || 1) * pace)).toFixed(3)}s`, ...(sc.air.m === "still" ? { animationName: "none", top: 0 } : {}) }} />
+      ))}
+      {W && (
+        <span key={wp.k} className={`scn-who${W.fly ? " fly" : ""}${side ? " side" : ""}`}
+              style={{ width: W.w * z, height: W.h * z, opacity: wp.o, bottom: feet, ...(wp.x !== undefined || wp.y !== undefined || across(wg) ? at(across(wg) ? 0 : wp.x ?? (W.fly ? 74 : side ? 72 : 36), wp.y ?? (W.fly ? 45 : 0), W.w * z, W.h * z, W.fly ? 0 : feet) : {}) }}>
+          <em {...wg}><u data-n="step" data-d={W.n > 1 ? +(W.s / ((wp.v || 1) * pace)).toFixed(3) : 0} style={{ backgroundImage: W.bg(), backgroundSize: "100% 100%", width: W.w * W.n * z, height: W.h * z, "--fw": `${-W.w * W.n * z}px`,
+                               ...(W.n > 1 && wp.step !== 0 ? { animationDuration: `${+(W.s / ((wp.v || 1) * pace)).toFixed(3)}s`, animationTimingFunction: `steps(${W.n})` } : { animationName: "none" }) }} /></em>
+        </span>
+      )}
+    </div>
+  );
+});
+// the picture behind changes with the line: the new one fades in over the old, which goes once it is covered
+const ScnSwap = ({ look, q, ...rest }) => {
+  const [on, setOn] = useState([look]), last = on[on.length - 1];
+  if (last !== look) setOn([last, look]);
+  useEffect(() => {
+    if (on.length < 2) return undefined;
+    const t = setTimeout(() => setOn((o) => o.slice(-1)), 1000);
+    return () => clearTimeout(t);
+  }, [on]);
+  return on.map((l, i) => <Scn key={l} look={l} {...rest} cls={`${q ? " q" : ""}${i ? " in" : ""}`} />);
+};
+// a goal reached: a burst of squares from what was pressed. Script and transforms only, gone after a second
+const HL_BURST = ["#ffd166", "#ff5d6c", "#3ddc97", "#4fb3ff", "#ffffff"];
+const hlBurst = (el, n = 26) => {
+  if (!el || !el.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const r = el.getBoundingClientRect(), host = document.createElement("div");
+  host.className = "hl-burst";
+  host.style.transform = `translate(${r.left + r.width / 2}px, ${r.top + r.height / 2}px)`;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement("i"), a = (i / n) * 2 * Math.PI + Math.random() * 0.4, d = 46 + Math.random() * 84, x = Math.cos(a) * d, y = Math.sin(a) * d - 30;
+    p.style.background = HL_BURST[i % HL_BURST.length];
+    host.appendChild(p);
+    p.animate([{ transform: "translate(0, 0) scale(1)", opacity: 1, easing: "cubic-bezier(0.1, 0.8, 0.3, 1)" }, { transform: `translate(${x}px, ${y}px) scale(1) rotate(${90 * (i % 4)}deg)`, opacity: 1, offset: 0.55, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" },
+               { transform: `translate(${x * 1.15}px, ${y + 90}px) scale(0.4) rotate(${180 * (i % 4)}deg)`, opacity: 0 }], { duration: 900 + Math.random() * 260, fill: "forwards" });
+  }
+  document.body.appendChild(host);
+  warm.moved = performance.now() + 1200;
+  setTimeout(() => host.remove(), 1250);
+};
+// a goal's mark: a box to tick, a + that adds one, or (counted by the app from what is logged) how far it is as a ring
+const HlGoalMark = ({ a, hue, onTick, onStep }) => {
+  const { g, v, of, on, frac } = a;
+  if (g.kind === "tick") return <button className={`wd-tick${on ? " on" : ""}`} role="checkbox" aria-checked={on} aria-label={g.text} onClick={(e) => { if (!on) hlBurst(e.currentTarget); onTick(); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9" /></svg></button>;
+  if (g.kind === "count" && !on) return <button className="wd-tick pj-plus" title="One more done" aria-label={`${g.text}: one more done`} onClick={(e) => { if (v + 1 >= of) hlBurst(e.currentTarget); onStep(1); }}><span className="msym" aria-hidden="true">add</span></button>;
+  return <span className={`pj-ring${on ? " on" : ""}`} title={on ? "Reached" : HL_GOAL_SAY[g.kind]}>{on ? <span className="msym" aria-hidden="true">check</span> : <DgArc s={Math.round(frac * 100)} hue={hue} />}</span>;
+};
+const HL_GOAL_SAY = { count: "Counted by you", gym: "Counted by itself from the gym sessions you log", steps: "Counted by itself: each day your steps reach your step goal", kg: "Follows the weights you log, against your diet goal" };
+// where a goal stands, in a word: 12 of 200 · 40%
+const hlGoalWord = (a) => (a.g.kind === "tick" ? "" : a.g.kind === "kg" ? a.say || `${Math.round(a.frac * 100)}%` : `${hlFmt(a.v)} of ${hlFmt(a.of)}`);
+
+// Project: the one he is in, over its moving picture: its name, how far in, why, and its goals to tick right here
+const DgHProj = ({ r, info, x, still }) => {
+  const { h, todayKey, api } = x, n = h.projects.length;
+  const [off, setOff] = useState(0);
+  const open = () => api.current.go("projects");
+  if (!n) return (
+    <div className="wd-scn" data-dk="">
+      <Scn look="peaks" still={still} dim />
+      <DgHead info={info} />
+      <DgEmpty icon="flag" text="What is your next chapter?" sub={r.w >= 200 && r.h >= 150 ? "New Year's resolutions, getting fit, saving up: name it, add goals, and watch it move." : null}>{r.h >= 120 && <button className="wd-btn" onClick={open}>Start a project</button>}</DgEmpty>
+    </div>
+  );
+  const p = h.projects[off % n], a = hlProjectAt(h, p, todayKey), hue = scnHue(p.look === "own" ? p.scene : SCN[p.look]);
+  const wide = r.w >= 520, lw = wide ? Math.round(r.w * 0.46) : r.w, size = dgPxSize(p.name, { w: lw }, r.h >= 220 ? 40 : 24);
+  const on = dgPlan(r, [["head", DGH.head], ["name", size + 6], ["word", DGH.sub], ["bar", 26], ["why", p.why && lw >= 200 ? 38 : 0]]);
+  const rows = wide ? dgRows(r.h - DGH.head - r.g, 38) : dgRows(on.rest, 38);
+  const goals = [...a.goals.filter((q) => !q.on), ...a.goals.filter((q) => q.on)], shown = goals.slice(0, rows);
+  // who is in the picture stands under the goals when they leave him the room; in one of his own he always shows
+  const own = p.look === "own", stand = (own ? p.scene : SCN[p.look]).who, room = (wide ? r.h - DGH.head - r.g : on.rest) - Math.max(1, goals.length) * 38 >= 92;
+  const list = rows > 0 && (goals.length ? (
+    <div className={`wd-rows pj-rows${stand && room ? " up" : ""}`}>
+      {shown.map((q) => (
+        <div key={q.g.id} className={`wd-row wd-trow pj-g${q.on ? " on" : ""}`}>
+          <HlGoalMark a={q} hue={hue} onTick={() => api.current.go("ptick", [p.id, q.g.id])} onStep={(d) => api.current.go("pstep", [p.id, q.g.id, d])} />
+          <span className="wd-rt"><b title={q.g.text}>{q.g.text}</b></span>
+          {lw >= 200 && <span className="wd-rv">{hlGoalWord(q)}</span>}
+        </div>
+      ))}
+    </div>
+  ) : <div className="wd-rows pj-rows"><button className="wd-btn" onClick={open}>Add the first goal</button></div>);
+  return (
+    <div className="wd-scn" data-dk="" style={{ "--pc": hue }}>
+      <Scn key={p.look} look={p.look} scene={own ? p.scene : undefined} who={own || room || p.look === "space"} still={still} side={wide} />
+      <DgHead info={info} go="Open this project" onGo={open}>
+        {n > 1 && <button className="wd-go" title="The next project" aria-label="The next project" onClick={() => setOff((o) => (o + 1) % n)}><span className="msym">arrow_forward</span></button>}
+      </DgHead>
+      <div className={`pj-body${wide ? " wide" : ""}`} key={p.id}>
+        <div className="pj-left">
+          {on.name && <button className="wd-px pj-name" style={{ fontSize: size }} title={p.name} onClick={open}>{p.name}</button>}
+          {on.word && <div className="wd-sub"><span><b>{a.word}</b></span>{a.goals.length > 0 && <span>· {a.done} of {a.goals.length} reached</span>}</div>}
+          {on.why && <p className="pj-why">{p.why}</p>}
+          {on.bar && <div className="pj-bar" title="All its goals together"><span><i style={{ transform: `scaleX(${a.pct / 100})` }} /></span><b><Num v={a.pct} />%</b></div>}
+        </div>
+        {list}
+      </div>
+    </div>
+  );
+};
+
+// Quotes: his own lines first, then the app's in an order that is new each day; another every HL_QUOTE_MS, or on a press.
+// The words are set as big as the room takes, and a line too long for a small box waits for a bigger one
+const HL_QUOTE_MS = 45000;
+const hlQuoteFit = (t, w, room) => [34, 30, 26, 22, 19, 16, 14].find((s) => {
+  const per = Math.floor(w / (s * 0.54));
+  let lines = 1, at = 0;
+  for (const word of t.split(" ")) { if (word.length > per) return false; if (at && at + 1 + word.length > per) { lines++; at = word.length; } else at += (at ? 1 : 0) + word.length; }
+  return lines * s * 1.24 <= room;
+}) || 0;
+const hlShuffle = (list, seed) => { const r = scnRnd((Math.abs(seed) % 9999) * 211 + 7), a = list.slice(); r(); r(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const DgHQuote = ({ r, info, x, still }) => {
+  const { h, todayKey, api } = x, man = r.h >= 130 && r.w >= 200, own = r.h >= 200;      // own: room of his own under the words
+  const list = useMemo(() => {
+    const room = r.h - DGH.head - 3 * r.g - 18 - (own ? 62 : 0);
+    const all = [...h.quotes.map((q) => [q.t, q.by, "", scnFor(q.t)]), ...hlShuffle(HL_QUOTES, hlDays("2026-01-01", todayKey)).filter(([t]) => !h.quotes.some((o) => o.t === t))].map(([t, by, of, look]) => ({ t, by, of, look, s: hlQuoteFit(`“${t}”`, r.w, room) }));
+    const fit = all.filter((q) => q.s);
+    return fit.length ? fit : [{ ...all.slice().sort((a, b) => a.t.length - b.t.length)[0], s: 14 }];
+  }, [h.quotes, todayKey, r.w, r.h]);
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    if (still) return undefined;
+    const t = setInterval(() => { if (!scnRest.on && document.visibilityState === "visible") setAt((i) => i + 1); }, HL_QUOTE_MS);
+    return () => clearInterval(t);
+  }, [still, at]);
+  const q = list[at % list.length], by = q.by, look = SCN[q.look] ? q.look : scnFor(q.t);
+  return (
+    <div className="wd-scn" data-dk="" data-nc="" style={{ "--pc": scnHue(SCN[look]) }}>
+      <ScnSwap look={look} still={still} who={man} side={!own} q />
+      <DgHead info={info}>
+        <button className="wd-go" title="Add a line of your own" aria-label="Add a line of your own" onClick={() => api.current.go("quotes")}><span className="msym">add</span></button>
+        <button className="wd-go" title="Another one" aria-label="Another quote" onClick={() => setAt((i) => i + 1)}><span className="msym">arrow_forward</span></button>
+      </DgHead>
+      <figure className="qt" key={`${at}-${q.t}`}>
+        <blockquote style={{ fontSize: q.s }} aria-label={q.t}>{`“${q.t}”`.split(" ").map((w, i) => <Fragment key={i}><span aria-hidden="true" style={{ "--q": i }}>{w}</span>{" "}</Fragment>)}</blockquote>
+        {by && <figcaption title={q.of || undefined}>{by}</figcaption>}
+      </figure>
+    </div>
+  );
+};
 const DG_BODY = { bal: DgBal, pnl: DgPnl, win: DgWin, curve: DgCurve, cal: DgCal, year: DgYear, names: DgNames, recent: DgRecent, prices: DgPrices, streak: DgStreak, today: DgToday, sides: DgSides, acts: DgActs,
                   ftoday: DgFToday, fmonth: DgFMonth, fweek: DgFWeek, fcal: DgFCal, fcats: DgFCats, frecent: DgFRecent, fgoals: DgFGoals, fdebts: DgFDebts, fyear: DgFYear, fincome: DgFIncome, fstreak: DgStreak, facts: DgActs,
                   xch: DgFx, fxch: DgFx, plan: DgPlan, fplan: DgPlan,
                   hscore: DgHScore, hrings: DgHRings, hsteps: DgHSteps, hheat: DgHHeat, hnext: DgHNext, htodo: DgHTodo, hshop: DgHShop, hweight: DgHWeight, hfuel: DgHFuel,
-                  hbmi: DgHBmi, hgym: DgHGym, hawards: DgHAwards, hvision: DgHVision, hstreak: DgStreak, hacts: DgActs, hplan: DgPlan };
+                  hproj: DgHProj, hquote: DgHQuote, hbmi: DgHBmi, hgym: DgHGym, hawards: DgHAwards, hvision: DgHVision, hstreak: DgStreak, hacts: DgActs, hplan: DgPlan };
 // the widgets' light under the pointer (.wd-glow, 7 November 2026): one listener for every board, the disc moved
 // straight on the page at most once a frame, nothing through React
 if (typeof document !== "undefined") {
@@ -15277,7 +15768,7 @@ function TradeTracker({ market, onHome, onApp, apps, onUsers, onReset, onRestore
     const ys = new Set([now.getFullYear(), now.getFullYear() + 1, now.getFullYear() + 2, year]);
     Object.keys(trades).forEach((k) => { const y = parseInt(k.slice(0, 4), 10); if (y > 1900 && y < 3000) ys.add(y); });
     return [...ys].sort((a, b) => a - b);
-  }, [trades, year]);
+  }, [trades, year, dayTick]);
   const allYears = useMemo(() => YEARS.map((y) => cryptoYear(trades, y)), [trades, YEARS]);
   // a month box's own decoration, as on the finance side (there: the month's spending day by day): here the month's
   // running PnL, a small line from nothing on the 1st to the month's result on its last day
@@ -17251,8 +17742,72 @@ const HL_SPLITS = ["Push", "Pull", "Legs", "Upper", "Lower", "Full body", "Cardi
 const HL_LIFTS = ["Bench press", "Incline bench press", "Overhead press", "Lateral raise", "Triceps pushdown", "Chest fly", "Dips",
   "Pull-up", "Lat pulldown", "Barbell row", "Seated row", "Face pull", "Biceps curl", "Hammer curl", "Deadlift", "Romanian deadlift",
   "Squat", "Front squat", "Leg press", "Leg curl", "Leg extension", "Hip thrust", "Calf raise", "Lunge", "Plank", "Treadmill", "Cycling"];
+// projects (31 December 2026): a name, why, the time it runs, the picture it stands on and its goals. A goal is ticked, or
+// counted by him (n of `of`), or counted by the app from what he logs: gym sessions, days at the step goal, the diet goal
+const HL_PROJ_MAX = 12, HL_GOAL_MAX = 60;
+const HL_LOOKS = ["road", "run", "chart", "peaks", "sea", "sail", "space", "storm", "fire", "gym", "ring", "win", "race", "city", "bloom", "snow"];
+// what a picture of his own may be made of, in the order the maker shows it (the drawings: SCN_STRIP and the rest)
+const HL_SKIES = ["hour", "dawn", "day", "dusk", "night", "sea", "peaks", "space", "storm", "ember", "gold", "city", "bloom", "iron", "ring", "chart"];
+const HL_PARTS = {
+  light: ["", "auto", "sun", "moon", "big", "planet", "bolt"],
+  far: ["", "clouds", "stars", "hills", "range", "skyline", "sea1", "crowd", "specks"],
+  mid: ["", "trees", "hills", "towers", "range", "stars2", "sea2", "candles", "blaze", "fence", "racks", "ropes"],
+  front: ["", "path", "street", "track", "grass", "snowy", "foot", "sea3", "flames", "floor", "mat"],
+  air: ["", "rain", "snow", "embers", "petals", "confetti"],
+  who: ["", "walk", "run", "lift", "box", "car", "boat", "rocket", "eagle", "tree", "cup"],
+};
+const HL_MOVES = { strip: ["left", "right", "hop", "still"], air: ["left", "right", "still"], body: ["still", "float", "sway", "pulse", "cross"] };
+const hlCleanScene = (s) => {
+  if (!s || typeof s !== "object" || !HL_SKIES.includes(s.sky)) return null;
+  const out = { sky: s.sky }, pace = hlNum(s.pace, 0.25, 4);
+  if (pace) out.pace = pace;
+  for (const n in HL_PARTS) {
+    const p = s[n];
+    if (!p || typeof p !== "object" || !p.k || !HL_PARTS[n].includes(p.k)) continue;
+    const q = (out[n] = { k: p.k }), body = n === "light" || n === "who";
+    if (HL_MOVES[body ? "body" : n === "air" ? "air" : "strip"].includes(p.m)) q.m = p.m;
+    for (const [key, lo, hi] of [["v", 0.25, 4], ["o", 0.1, 1], ["x", 0, 100], ["y", body ? 0 : -40, 100], ["z", 1, 3]]) { const v = hlNum(p[key], lo, hi); if (v !== null) q[key] = v; }
+    if (p.step === 0) q.step = 0;
+  }
+  return out;
+};
+const HL_GOAL_KINDS = ["tick", "count", "gym", "steps", "kg"];
+const hlCleanProjects = (list) => (Array.isArray(list) ? list : []).filter((p) => p && p.id && hlText(p.name, 40).trim()).slice(0, HL_PROJ_MAX).map((p) => {
+  const from = hlDayOk(p.from) ? p.from : "", scene = hlCleanScene(p.scene);
+  return { id: String(p.id), name: hlText(p.name, 40), why: hlText(p.why, 160), look: HL_LOOKS.includes(p.look) || (p.look === "own" && scene) ? p.look : "road", ...(scene ? { scene } : {}), from, by: hlDayOk(p.by) && p.by > from ? p.by : "",
+           goals: (Array.isArray(p.goals) ? p.goals : []).filter((g) => g && g.id && hlText(g.text, 120).trim()).slice(0, HL_GOAL_MAX).map((g) => ({
+             id: String(g.id), text: hlText(g.text, 120), kind: HL_GOAL_KINDS.includes(g.kind) ? g.kind : "tick", of: hlNum(g.of, 1, 1e12) || 1, n: hlNum(g.n, 0, 1e12) || 0, ...(hlDayOk(g.done) ? { done: g.done } : {}) })),
+           ...(p.test ? { test: true } : {}) };
+});
+const hlCleanQuotes = (list) => (Array.isArray(list) ? list : []).filter((q) => q && q.id && hlText(q.t, 240).trim()).slice(0, 200).map((q) => ({ id: String(q.id), t: hlText(q.t, 240), by: hlText(q.by, 60) }));
+// "Hunger is hard — Cristiano Ronaldo": the line, and who said it (after a dash with spaces round it)
+const hlQuoteLine = (raw) => {
+  const s = String(raw || "").trim(), m = s.match(/^(.+)\s[—–-]{1,2}\s*([^—–]{2,60})$/);
+  const bare = (t) => t.trim().replace(/^["“”']+|["“”']+$/g, "").trim();
+  return m ? { t: bare(m[1]).slice(0, 240), by: m[2].trim().slice(0, 60) } : { t: bare(s).slice(0, 240), by: "" };
+};
+// where one goal stands: how many (v) of how many, the share, and whether it is reached. Only days inside the project count
+const hlGoalAt = (h, p, g, today) => {
+  const end = p.by && p.by < today ? p.by : today, inn = (k) => k >= p.from && k <= end;
+  if (g.kind === "tick") return { g, v: g.done ? 1 : 0, of: 1, frac: g.done ? 1 : 0, on: !!g.done };
+  if (g.kind === "kg") {
+    const q = h.goal, kg = q ? hlWeightOn(h, today) : 0, far = q ? Math.abs(q.start - q.target) : 0;
+    if (!q || !kg || far < 0.05) return { g, v: 0, of: 100, frac: 0, on: false, say: "Set a diet goal" };
+    const frac = Math.max(0, Math.min(1, (q.start - kg) / (q.start - q.target)));
+    return { g, v: Math.round(frac * 100), of: 100, frac, on: frac >= 1, say: `${hlKg(kg)} → ${hlKg(q.target)} kg` };
+  }
+  const v = g.kind === "gym" ? h.gym.filter((s) => inn(s.day)).length : g.kind === "steps" ? Object.keys(h.steps).filter((k) => inn(k) && h.steps[k] >= h.profile.steps).length : g.n;
+  return { g, v, of: g.of, frac: Math.min(1, v / g.of), on: v >= g.of };
+};
+// a project as a whole: its goals, how many are reached, their average in %, and where today is in its time
+const hlProjectAt = (h, p, today) => {
+  const goals = p.goals.map((g) => hlGoalAt(h, p, g, today)), wait = p.from ? hlDays(today, p.from) : 0;
+  const word = wait === 1 ? "Starts tomorrow" : wait > 1 ? `Starts in ${wait} days` : p.by && today > p.by ? "Finished" : p.from ? `Day ${hlDays(p.from, today) + 1}${p.by ? ` of ${hlDays(p.from, p.by) + 1}` : ""}` : "Under way";
+  const done = goals.filter((q) => q.on).length;      // (100 only once every goal is reached: 199 of 200 rounds up to it)
+  return { goals, done, pct: goals.length ? Math.min(done === goals.length ? 100 : 99, Math.round((goals.reduce((s, q) => s + q.frac, 0) / goals.length) * 100)) : 0, word };
+};
 const hlBlank = () => ({ version: 1, profile: { cm: 0, kg: 0, age: 21, sex: "m", act: 1.375, steps: HL_SEE.steps, move: HL_SEE.move },
-  goal: null, weights: {}, steps: {}, typed: {}, typedKg: {}, food: {}, sleep: {}, todos: [], classes: [], clsLib: [], mine: null, clsCols: [], clsNotes: {}, asg: [], gym: [], board: [], shop: [], tests: { steps: {}, weights: {}, profile: 0 }, phone: null });
+  goal: null, weights: {}, steps: {}, typed: {}, typedKg: {}, food: {}, sleep: {}, todos: [], classes: [], clsLib: [], mine: null, clsCols: [], clsNotes: {}, asg: [], gym: [], board: [], shop: [], projects: [], quotes: [], tests: { steps: {}, weights: {}, profile: 0 }, phone: null });
 const hlNum = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const hlDayOk = (k) => typeof k === "string" && /^\d{4}-\d{2}-\d{2}$/.test(k);
 const hlTimeOk = (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
@@ -17367,6 +17922,8 @@ const cleanHealth = (d) => {
     id: String(q.id), place: hlText(q.place, 60), ...test(q),
     items: (Array.isArray(q.items) ? q.items : []).filter((t) => t && t.id && hlText(t.text, 120).trim()).slice(0, 300)
       .map((t) => ({ id: String(t.id), text: hlText(t.text, 120), ...(t.got ? { got: 1 } : {}) })) }));
+  b.projects = hlCleanProjects(d.projects);
+  b.quotes = hlCleanQuotes(d.quotes);
   return b;
 };
 // a backup holds what he entered himself: generated test entries stay behind (the test steps and weights, and a profile
@@ -17377,9 +17934,9 @@ const hlOwn = (h) => {
   const { tests, ...rest } = h;
   return { ...rest, profile: t.profile ? hlBlank().profile : h.profile, goal: h.goal && !h.goal.test ? h.goal : null,
            steps: strip(h.steps, "steps"), weights: strip(h.weights, "weights"), todos: h.todos.filter((x) => !x.test),
-           classes: h.classes.filter((x) => !x.test), asg: h.asg.filter((x) => !x.test), gym: h.gym.filter((x) => !x.test), board: h.board.filter((x) => !x.test), shop: (h.shop || []).filter((x) => !x.test) };
+           classes: h.classes.filter((x) => !x.test), asg: h.asg.filter((x) => !x.test), gym: h.gym.filter((x) => !x.test), board: h.board.filter((x) => !x.test), shop: (h.shop || []).filter((x) => !x.test), projects: (h.projects || []).filter((x) => !x.test) };
 };
-const HL_EMPTY = (h) => !Object.keys(h.steps).length && !Object.keys(h.sleep || {}).length && !Object.keys(h.weights).length && !h.todos.length && !h.classes.length && !(h.asg || []).length && !h.gym.length && !h.board.length && !(h.shop || []).length && !h.goal && !h.profile.kg;
+const HL_EMPTY = (h) => !Object.keys(h.steps).length && !Object.keys(h.sleep || {}).length && !Object.keys(h.weights).length && !h.todos.length && !h.classes.length && !(h.asg || []).length && !h.gym.length && !h.board.length && !(h.shop || []).length && !(h.projects || []).length && !(h.quotes || []).length && !h.goal && !h.profile.kg;
 
 /* ---------- Apple Health: the export of the Health app on his iPhone (Health → his picture → Export All Health Data), a
    zip with one big XML file in it. It is read as a stream, a piece at a time, and never all at once: a few years of data
@@ -17703,6 +18260,27 @@ const hlQuickLog = (raw) => {
   const bed = hh(m[1], m[2], m[3], true), wake = hh(m[4], m[5], m[6], false);
   return bed && wake && bed !== wake ? { bed, wake } : null;
 };
+/* A row taken off a list goes instead of vanishing (31 December 2026; asked 23 October: "to-dos and classes folding away when
+   removed, as finance's rows do"): it fades and sinks a little, then the rows and the cards under it slide up over its
+   place. el: the row's bin; drop: what takes it out of the data. Opacity and the separate `translate` only */
+const rowGo = (el, drop) => {
+  const row = el && el.closest(".hl-todo"), card = row && row.closest(".flow-card");
+  if (!row || !row.animate || row.dataset.going || matchMedia("(prefers-reduced-motion: reduce)").matches) { if (!row || !row.dataset.going) drop(); return; }
+  row.dataset.going = "1";
+  const out = row.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: "14px 0" }], { duration: 170, easing: "ease-in", fill: "forwards" });
+  const go = () => {
+    // what stands under it: the rows after it, what follows its list, and the cards after its card
+    const under = [];
+    for (let n = row; n && n !== card; n = n.parentElement) for (let s = n.nextElementSibling; s; s = s.nextElementSibling) under.push(s);
+    for (let s = card && card.nextElementSibling; s; s = s.nextElementSibling) under.push(s);
+    const was = under.map((s) => s.getBoundingClientRect().top);
+    flushSync(drop);
+    under.forEach((s, i) => { const dy = s.isConnected ? was[i] - s.getBoundingClientRect().top : 0; if (dy > 0.5) s.animate([{ translate: `0 ${dy}px` }, { translate: "0 0" }], { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }); });
+    if (row.isConnected) { out.cancel(); delete row.dataset.going; }
+    warm.moved = performance.now() + 320;
+  };
+  out.finished.then(go, go);
+};
 const HlTodos = memo(({ todos, day, today, api }) => {
   const [text, setText] = useState("");
   const [rep, setRep] = useState("once");
@@ -17743,8 +18321,8 @@ const HlTodos = memo(({ todos, day, today, api }) => {
               <span className="hl-todo-t"><span>{t.text}</span></span>
               {ask === t.id ? (
                 <span className="hl-ask">
-                  <button className="bk-btn" onClick={() => { setAsk(null); api.current.skip(t.id); }}>Only {day === today ? "today" : hlNice(day)}</button>
-                  <button className="bk-btn danger" onClick={() => { setAsk(null); api.current.end(t.id); }}>From {day === today ? "today" : hlNice(day)} on</button>
+                  <button className="bk-btn" onClick={(e) => rowGo(e.currentTarget, () => { setAsk(null); api.current.skip(t.id); })}>Only {day === today ? "today" : hlNice(day)}</button>
+                  <button className="bk-btn danger" onClick={(e) => rowGo(e.currentTarget, () => { setAsk(null); api.current.end(t.id); })}>From {day === today ? "today" : hlNice(day)} on</button>
                   <button className="x-btn hl-x" onClick={() => setAsk(null)} aria-label="Keep it">✕</button>
                 </span>
               ) : (
@@ -17753,7 +18331,7 @@ const HlTodos = memo(({ todos, day, today, api }) => {
                     <span className="hl-tag">{hlRepWord(t)}{t.rep !== "once" && run.of ? ` · ${run.at} of ${run.of}` : ""}</span>
                     {run.streak >= 2 && <span className="hl-streak" title={`${run.streak} in a row`}><span className="msym">local_fire_department</span>{run.streak}</span>}
                   </span>
-                  <button className="trash-btn bin-sm hl-x" title="Delete" aria-label={`Delete ${t.text}`} onClick={() => (t.rep === "once" ? api.current.del(t.id) : setAsk(t.id))}><TrashIcon /></button>
+                  <button className="trash-btn bin-sm hl-x" title="Delete" aria-label={`Delete ${t.text}`} onClick={(e) => (t.rep === "once" ? rowGo(e.currentTarget, () => api.current.del(t.id)) : setAsk(t.id))}><TrashIcon /></button>
                 </>
               )}
             </div>
@@ -17860,7 +18438,7 @@ const HlShop = memo(({ shop, api }) => {
                           <svg viewBox="0 0 24 24"><path d="M6 12.5 L10.2 16.5 L18 8" /></svg>
                         </button>
                         <span className="hl-todo-t"><span>{t.text}</span></span>
-                        <button className="trash-btn bin-sm hl-x" title="Delete" aria-label={`Delete ${t.text}`} onClick={() => api.current.shopItemDel(q.id, t.id)}><TrashIcon /></button>
+                        <button className="trash-btn bin-sm hl-x" title="Delete" aria-label={`Delete ${t.text}`} onClick={(e) => rowGo(e.currentTarget, () => api.current.shopItemDel(q.id, t.id))}><TrashIcon /></button>
                       </div>
                     ))}
                   </div>
@@ -19835,7 +20413,7 @@ const HlAsg = ({ a, classes, lib, mine, week1, api, onClose }) => {
         </div>
         <div className="hl-as-due-row">
           <span className={`hl-as-left ${a.done ? "done" : ds.lvl}`}><span className="msym" aria-hidden="true">{a.done ? "task_alt" : ds.lvl === "over" ? "error" : "schedule"}</span>{a.done ? "Done" : ds.say}</span>
-          <input className="jr-in" type="date" value={a.due} aria-label="Due date" onChange={(e) => { if (hlDayOk(e.target.value)) api.current.asgSet(a.id, { due: e.target.value }); }} />
+          <HlDate value={a.due} aria-label="Due date" onKeep={(v) => api.current.asgSet(a.id, { due: v })} />
           <input className="jr-in" type="time" value={a.at} aria-label="Due time" onChange={(e) => { if (hlTimeOk(e.target.value)) api.current.asgSet(a.id, { at: e.target.value }); }} />
           <button className={`hl-as-done${a.done ? " on" : ""}`} aria-pressed={!!a.done} onClick={() => api.current.asgSet(a.id, { done: a.done ? 0 : 1 })}>
             <span className="msym" aria-hidden="true">check</span>{a.done ? "Done" : "Mark done"}
@@ -21655,6 +22233,7 @@ const HL_TEST_NOTES = [["75 kg by January", 24, 26, 0], ["Run 5 km in under 30 m
 const HL_TEST_ASG = [["Problem set 6", "Integration by parts, questions 1 to 12", "Calculus II", "assignment", 1, "23:59"],
   ["Lab report: the pendulum", "Method, results and the error analysis", "Physics I", "assignment", 4, "17:00"],
   ["Midterm", "Chapters 1 to 5, closed book", "Calculus II", "exam", 9, "09:00"]];
+const HL_TEST_GOALS = [["Run a half marathon", "tick", 1, 0], ["Read 12 books", "count", 12, 5], ["Train 40 times", "gym", 40, 0], ["Reach my step goal on 60 days", "steps", 60, 0], ["Reach my weight goal", "kg", 1, 0]];
 const hlTestData = (h, today, seed = Date.now()) => {
   let s = (seed % 2147483646) + 1;
   const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
@@ -21699,6 +22278,8 @@ const hlTestData = (h, today, seed = Date.now()) => {
   x.gym = [...h.gym, ...gym];
   x.asg = [...h.asg, ...HL_TEST_ASG.map(([title, sub, cls, kind, days, at]) => ({ id: uid(), title, sub, cls, kind, due: hlAddDays(today, days), at, about: "", items: [], ...mark }))];
   x.board = [...h.board, ...HL_TEST_NOTES.map(([text, bx, by, tint], i) => ({ id: uid(), kind: "note", text, x: bx, y: by, w: 220, tint, z: i, ...mark }))];
+  x.projects = [...h.projects, { id: uid(), name: "Fit by summer", why: "Because I said I would.", look: "peaks", from: hlAddDays(today, -40), by: hlAddDays(today, 120),
+                                 goals: HL_TEST_GOALS.map(([text, kind, of, k]) => ({ id: uid(), text, kind, of, n: k })), ...mark }];
   x.shop = [...(h.shop || []), ...HL_TEST_SHOP.map(([place, items, got]) => ({ id: uid(), place, items: items.map((text, i) => ({ id: uid(), text, ...(got.includes(i) ? { got: 1 } : {}) })), ...mark }))];
   return x;
 };
@@ -21706,10 +22287,10 @@ const hlClearTest = (h) => {
   const t = h.tests, drop = (map, marks) => Object.fromEntries(Object.entries(map).filter(([k]) => !marks[k]));
   return { ...h, steps: drop(h.steps, t.steps), weights: drop(h.weights, t.weights), profile: t.profile ? hlBlank().profile : h.profile,
            goal: h.goal && h.goal.test ? null : h.goal, todos: h.todos.filter((x) => !x.test), classes: h.classes.filter((x) => !x.test), asg: h.asg.filter((x) => !x.test),
-           gym: h.gym.filter((x) => !x.test), board: h.board.filter((x) => !x.test), shop: (h.shop || []).filter((x) => !x.test), tests: hlBlank().tests };
+           gym: h.gym.filter((x) => !x.test), board: h.board.filter((x) => !x.test), shop: (h.shop || []).filter((x) => !x.test), projects: h.projects.filter((x) => !x.test), tests: hlBlank().tests };
 };
 const hlHasTest = (h) => !!(Object.keys(h.tests.steps).length || Object.keys(h.tests.weights).length || (h.goal && h.goal.test)
-  || h.todos.some((x) => x.test) || h.classes.some((x) => x.test) || h.asg.some((x) => x.test) || h.gym.some((x) => x.test) || h.board.some((x) => x.test) || (h.shop || []).some((x) => x.test));
+  || h.todos.some((x) => x.test) || h.classes.some((x) => x.test) || h.asg.some((x) => x.test) || h.gym.some((x) => x.test) || h.board.some((x) => x.test) || (h.shop || []).some((x) => x.test) || h.projects.some((x) => x.test));
 // the pictures that no card of the board and no assignment points to any more go, the next time Health opens (never at
 // once: an import can be undone)
 const hlPics = (h) => [...h.board.filter((c) => c.img).map((c) => c.img), ...h.asg.flatMap((a) => a.items.filter((q) => q.img).map((q) => q.img))];
@@ -21735,6 +22316,221 @@ const importHealth = async (data) => {
   return () => store.set(HL_KEY, was && was.value ? was.value : JSON.stringify(hlBlank()));
 };
 
+/* ---------- health: projects (31 December 2026). The day page's card: each project on its moving picture with its name and
+   why typed in place, its goals under it, and his own lines for the Quotes widget. A press on the sliders shows what is
+   changed seldom (the picture, the time it runs, delete); right click on the picture gives the same ---------- */
+// a line typed where it stands: kept when the box is left or Enter is pressed, Esc puts it back (`need`: never left empty)
+const HlLine = ({ value, cls, max, label, hint, need, onKeep }) => {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const keep = () => { const t = v.trim().slice(0, max); if (t === value) return; if (t || !need) onKeep(t); else setV(value); };
+  return <input className={cls} value={v} maxLength={max} aria-label={label} placeholder={hint} onChange={(e) => setV(e.target.value)} onBlur={keep}
+                onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); else if (e.key === "Escape") { e.stopPropagation(); setV(value); setTimeout(() => e.target.blur()); } }} />;
+};
+// a date typed or picked: what is half typed (the year 0002 on the way to 2027) stays in the box and is not kept
+const HlDate = ({ value, after = "", clear, onKeep, ...rest }) => {
+  const [v, setV] = useState(null);
+  return <input className="jr-in" type="date" {...rest} value={v ?? value} onBlur={() => setV(null)}
+                onChange={(e) => { const t = e.target.value; setV(t); if (t ? isoDay(t) !== null && t > after : clear) onKeep(t); }} />;
+};
+const HL_GOAL_PICK = [["tick", "Tick off", "Done once, ticked by you"], ["count", "Count", "Counted by you, up to a number"], ["gym", "Gym", "Counts the gym sessions you log"], ["steps", "Steps", "Counts the days at your step goal"], ["kg", "Weight", "Follows your diet goal"]];
+const HL_GOAL_TEXT = { gym: (n) => `Train ${n} times`, steps: (n) => `Reach my step goal on ${n} days`, kg: () => "Reach my weight goal" };
+/* A project's moving picture, chosen or made (31 December 2026): ready-made ones to press (each plays under the pointer), or
+   his own from the same parts: Basic is a row of choices for each thing and one speed; Advanced takes one part at a time, what
+   it is, how it moves, how fast, where and how strong. The picture above shows every change at once. Changing anything on a
+   ready-made one makes a copy of it, his own ("Mine"), so the ready-made ones stay as they are */
+const HL_WORLDS = [["road", "Countryside"], ["city", "City"], ["peaks", "Mountains"], ["snow", "Snowfield"], ["sea", "Sea"], ["bloom", "Meadow"], ["chart", "Candles"], ["space", "Stars"], ["fire", "Fire"], ["race", "Race track"], ["gym", "Gym"], ["ring", "Arena"]];
+const HL_PARTS_SAY = [["sky", "Sky"], ["light", "Light"], ["far", "Far"], ["mid", "Middle"], ["front", "Front"], ["air", "Weather"], ["who", "Figure"]];
+const HL_PART_OF = { light: SCN_LIGHT, far: SCN_STRIP, mid: SCN_STRIP, front: SCN_STRIP, air: SCN_AIR, who: SCN_WHO };
+const HL_NONE = { light: "None", far: "Nothing", mid: "Nothing", front: "Nothing", air: "Clear", who: "Nobody" };
+const hlPartList = (n) => HL_PARTS[n].map((k) => [k, k ? HL_PART_OF[n][k].name : HL_NONE[n]]);
+const hlSameWorld = (a, b) => ["far", "mid", "front"].every((n) => (a[n] ? a[n].k : "") === (b[n] ? b[n].k : ""));
+const HlPickRow = ({ cap, list, value, onPick }) => (
+  <div className="pm-row" role="group" aria-label={cap}>
+    <span className="hl-cap">{cap}</span>
+    <Pick as="div">{list.map(([v, t]) => <button key={v} className={`jr-chip${v === value ? " on" : ""}`} aria-pressed={v === value} onClick={() => onPick(v)}>{t}</button>)}</Pick>
+  </div>
+);
+const HlRange = ({ cap, lo, hi, step = 1, value, say, onChange }) => (
+  <label className="pm-range"><span>{cap}<b>{say(value)}</b></span>
+    <input type="range" className="wk-range" min={lo} max={hi} step={step} value={value} aria-label={cap} aria-valuetext={say(value)} style={{ "--p": `${((value - lo) / (hi - lo)) * 100}%`, "--c": "var(--pc)" }} onChange={(e) => onChange(Number(e.target.value))} />
+  </label>
+);
+const HlScene = ({ look, own, sc, mode, setMode, onLook, onEdit }) => {
+  const [at, setAt] = useState("who"), { name: _, ...bare } = sc;
+  const put = (n, p) => { const { [n]: was, ...rest } = bare; onEdit(p && p.k ? { ...rest, [n]: p } : rest); };
+  // another drawing keeps how fast and how strong; how it moves and where it stands are the drawing's own again
+  const draw = (n, k) => { const { v, o } = sc[n] || {}; put(n, { k, ...(v ? { v } : {}), ...(o ? { o } : {}) }); };
+  const p = at !== "sky" && sc[at], kind = p && HL_PART_OF[at][p.k], strip = at === "far" || at === "mid" || at === "front";
+  const set = (q) => put(at, { ...p, ...q });
+  const moves = p && kind.m !== "bolt" ? HL_MOVES[strip ? "strip" : at === "air" ? "air" : "body"] : [];
+  const move = p && (p.m || kind.m || (strip || at === "air" ? "left" : "still")), acts = at === "who" && p && kind.n > 1;
+  const world = (HL_WORLDS.find(([k]) => hlSameWorld(SCN[k], sc)) || [])[0];
+  return (
+    <div className="pm-make">
+      <SlideSeg value={mode} onPick={setMode} options={[["ready", "Ready-made"], ["basic", "Basic"], ["adv", "Advanced"]]} />
+      {mode === "ready" && (
+        <Pick as="div" base="pm-grid" role="group" aria-label="Ready-made pictures">
+          {[...(own ? ["own"] : []), ...HL_LOOKS].map((l) => (
+            <button key={l} className={`pm-tile${l === look ? " on" : ""}`} aria-pressed={l === look} onClick={() => onLook(l)}>
+              <span className="pm-pic"><span><Scn look={l} scene={l === "own" ? own : undefined} th /></span></span><b>{l === "own" ? "Mine" : SCN[l].name}</b>
+            </button>
+          ))}
+        </Pick>
+      )}
+      {mode === "basic" && (
+        <div className="pm-rows">
+          <HlPickRow cap="Sky" list={HL_SKIES.map((k) => [k, SCN_SKY[k][0]])} value={sc.sky} onPick={(sky) => onEdit({ ...bare, sky })} />
+          <HlPickRow cap="Place" list={HL_WORLDS} value={world} onPick={(k) => { const { far, mid, front, ...rest } = bare, w = SCN[k]; onEdit({ ...rest, ...(w.far ? { far: w.far } : {}), ...(w.mid ? { mid: w.mid } : {}), ...(w.front ? { front: w.front } : {}) }); }} />
+          {["who", "air", "light"].map((n) => <HlPickRow key={n} cap={n === "who" ? "Who is in it" : n === "air" ? "Weather" : "Light"} list={hlPartList(n)} value={sc[n] ? sc[n].k : ""} onPick={(k) => draw(n, k)} />)}
+          <HlPickRow cap="Speed" list={[[0.5, "Calm"], [1, "Normal"], [2, "Fast"]]} value={sc.pace || 1} onPick={(pace) => onEdit({ ...bare, pace })} />
+        </div>
+      )}
+      {mode === "adv" && (
+        <div className="pm-rows">
+          <SlideSeg value={at} onPick={setAt} options={HL_PARTS_SAY} />
+          {at === "sky" ? <HlPickRow cap="Sky" list={HL_SKIES.map((k) => [k, SCN_SKY[k][0]])} value={sc.sky} onPick={(sky) => onEdit({ ...bare, sky })} />
+            : <HlPickRow key={at} cap="What it is" list={hlPartList(at)} value={p ? p.k : ""} onPick={(k) => draw(at, k)} />}
+          {moves.length > 0 && <HlPickRow key={`${at}m`} cap={at === "air" ? "Wind" : "How it moves"} list={moves.map((m) => [m, SCN_MOVE_SAY[m]])} value={move} onPick={(m) => set({ m })} />}
+          {acts && <HlPickRow cap="Its own steps" list={[[1, "Playing"], [0, "Frozen"]]} value={p.step === 0 ? 0 : 1} onPick={(step) => set({ step: step ? undefined : 0 })} />}
+          {at === "who" && p && <HlPickRow cap="Size" list={[[1, "Small"], [2, "Medium"], [3, "Large"]]} value={p.z || 1} onPick={(z) => set({ z })} />}
+          {p && (
+            <div className="pm-ranges">
+              {(move !== "still" || (acts && p.step !== 0)) && <HlRange cap="Speed" lo={0.25} hi={4} step={0.05} value={p.v || 1} say={(v) => `${+v.toFixed(2)}×`} onChange={(v) => set({ v })} />}
+              {!strip && at !== "air" && move !== "cross" && <HlRange cap="Left to right" lo={0} hi={100} value={p.x ?? kind.x ?? (kind.fly ? 74 : 72)} say={(v) => `${v}%`} onChange={(x) => set({ x })} />}
+              {at !== "air" && <HlRange cap="Height" lo={strip ? -40 : 0} hi={100} value={p.y ?? (strip ? 0 : kind.y ?? (kind.fly ? 45 : 0))} say={(v) => (strip ? `${v > 0 ? "+" : ""}${v}` : `${v}%`)} onChange={(y) => set({ y })} />}
+              <HlRange cap="Strength" lo={10} hi={100} value={Math.round((p.o || 1) * 100)} say={(v) => `${v}%`} onChange={(o) => set({ o: o / 100 })} />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+const HlProject = ({ p, h, today, api, fresh }) => {
+  // `mine`: his picture while he changes it, kept a moment after the last change (a slider gives one a frame)
+  const [mine, setMine] = useState(null), [mode, setMode] = useState("ready"), wait = useRef(null);
+  const keep = () => { if (!wait.current) return; clearTimeout(wait.current.t); const { scene } = wait.current; wait.current = null; api.current.projScene(p.id, scene); };
+  const keepRef = useRef(keep);
+  keepRef.current = keep;
+  useEffect(() => () => keepRef.current(), []);
+  useEffect(() => { if (!wait.current) setMine(null); }, [p.scene, p.look]);
+  const edit = (scene) => { if (wait.current) clearTimeout(wait.current.t); setMine(scene); wait.current = { scene, t: setTimeout(() => keepRef.current(), 350) }; };
+  const pickLook = (look) => { keep(); setMine(null); api.current.projSet(p.id, { look }); };
+  const look = mine ? "own" : p.look, sc = mine || (p.look === "own" ? p.scene : SCN[p.look]);
+  const [set, setSet] = useState(!!fresh), [text, setText] = useState(""), [kind, setKind] = useState("tick"), [of, setOf] = useState("");
+  const box = useRef(null), nBox = useRef(null);
+  const a = hlProjectAt(h, p, today), hue = scnHue(sc), count = kind === "count" || kind === "gym" || kind === "steps";
+  const add = () => {
+    const n = Math.round(Number(of) || 0), t = text.trim() || (HL_GOAL_TEXT[kind] && (n || kind === "kg") ? HL_GOAL_TEXT[kind](hlFmt(n)) : "");
+    if (count && n < 1) { nudge(nBox.current); return; }
+    if (!t || p.goals.length >= HL_GOAL_MAX) { nudge(box.current); return; }
+    api.current.goalAdd(p.id, { text: t.slice(0, 120), kind, of: count ? n : 1, n: 0 });
+    setText(""); setOf("");
+  };
+  const menu = (e) => openCtx(e, [{ icon: "tune", text: set ? "Hide the settings" : "Picture and dates", run: () => setSet((v) => !v) },
+    { icon: "animation", text: "Make my own animation", run: () => { setSet(true); setMode("basic"); } }, null,
+    { icon: "delete", text: "Delete the project", danger: true, run: () => api.current.projDel(p.id) }]);
+  return (
+    <section className="pj" style={{ "--pc": hue }}>
+      <div className="pj-top" data-dk="" onContextMenu={menu}>
+        <Scn key={look} scene={sc} side />
+        <div className="pj-topin">
+          <HlLine value={p.name} cls="pj-title" max={40} label="The project's name" need onKeep={(t) => api.current.projSet(p.id, { name: t })} />
+          <HlLine value={p.why} cls="pj-whyin" max={160} label="Why you want it" hint="Why do you want it? One line." onKeep={(t) => api.current.projSet(p.id, { why: t })} />
+          <div className="pj-bar big"><span><i style={{ transform: `scaleX(${a.pct / 100})` }} /></span><b><Num v={a.pct} />%</b></div>
+          <span className="pj-word">{a.word}{a.goals.length ? <> · <Num v={a.done} /> of <Num v={a.goals.length} /> reached</> : ""}</span>
+        </div>
+        <button className={`pj-set${set ? " on" : ""}`} aria-expanded={set} aria-label="Picture and dates" title="Picture and dates" onClick={() => setSet((v) => !v)}><span className="msym">tune</span></button>
+      </div>
+      {set && (
+        <div className="pj-opts">
+          <HlScene look={look} own={mine || p.scene} sc={sc} mode={mode} setMode={setMode} onLook={pickLook} onEdit={edit} />
+          <label>From<HlDate value={p.from} onKeep={(v) => api.current.projSet(p.id, { from: v, ...(p.by && p.by <= v ? { by: "" } : {}) })} /></label>
+          <label>Until<HlDate value={p.by} min={p.from} after={p.from} clear onKeep={(v) => api.current.projSet(p.id, { by: v })} /></label>
+          <button className="bk-btn danger" onClick={() => api.current.projDel(p.id)}>Delete the project</button>
+        </div>
+      )}
+      <div className="hl-list">
+        {!p.goals.length && <div className="hl-empty">No goals yet. What would make this one a success? Add it below.</div>}
+        {a.goals.map((q, i) => (
+          <div key={q.g.id} className={`hl-todo pj-goal${q.on ? " done" : ""}`} style={{ animationDelay: `${i * 35}ms` }}>
+            <HlGoalMark a={q} hue={hue} onTick={() => api.current.goalTick(p.id, q.g.id)} onStep={(d) => api.current.goalStep(p.id, q.g.id, d)} />
+            <HlLine value={q.g.text} cls="pj-gt" max={120} label="The goal" need onKeep={(t) => api.current.goalSet(p.id, q.g.id, { text: t })} />
+            <span className="hl-tags">
+              {q.g.kind === "count" && <input className="jr-in pj-n" inputMode="numeric" aria-label={`${q.g.text}: how many so far`} value={grp(String(q.g.n || ""))} placeholder="0" onChange={(e) => api.current.goalSet(p.id, q.g.id, { n: Number(numIn(ungrp(e), 0)) || 0 })} />}
+              {q.g.kind !== "tick" && <span className="hl-tag" title={HL_GOAL_SAY[q.g.kind]}>{q.g.kind === "count" ? `of ${hlFmt(q.of)}` : hlGoalWord(q)}</span>}
+            </span>
+            <button className="trash-btn bin-sm hl-x" title="Delete" aria-label={`Delete ${q.g.text}`} onClick={(e) => rowGo(e.currentTarget, () => api.current.goalDel(p.id, q.g.id))}><TrashIcon /></button>
+          </div>
+        ))}
+      </div>
+      <div className="hl-add">
+        <input ref={box} className="jr-in hl-add-t" placeholder={HL_GOAL_TEXT[kind] ? "Its words (or leave it to Flow)…" : "Add a goal: what do you want to achieve?"} value={text} maxLength={120} aria-label="Add a goal"
+               onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
+        <SlideSeg cls="hl-rep" value={kind} onPick={setKind} options={HL_GOAL_PICK} />
+        {count && <label className="hl-len">up to<input ref={nBox} className="jr-in" inputMode="numeric" placeholder="100" value={grp(of)} aria-label="How many" onChange={(e) => setOf(numIn(ungrp(e), 0).slice(0, 12))} onKeyDown={(e) => { if (e.key === "Enter") add(); }} /></label>}
+        <button className="hl-plus" onClick={add} aria-label="Add the goal"><span className="msym">add</span></button>
+      </div>
+    </section>
+  );
+};
+const HlProjects = memo(({ h, today, api }) => {
+  const [name, setName] = useState(""), [line, setLine] = useState(""), fresh = useRef("");      // the one just started opens on its pictures
+  const box = useRef(null), qBox = useRef(null), y = +today.slice(0, 4) + (today.slice(5) >= "12-01" ? 1 : 0);
+  const full = h.projects.length >= HL_PROJ_MAX;
+  const add = (t = name) => { if (full || !t.trim()) { nudge(box.current); return; } fresh.current = api.current.projAdd(t.trim().slice(0, 40)); setName(""); };
+  const addLine = () => { const q = hlQuoteLine(line); if (!q.t) { nudge(qBox.current); return; } api.current.quoteAdd(q); setLine(""); };
+  return (
+    <div className="hl-projects">
+      {!h.projects.length && (
+        <div className="hl-empty">A project is something you are becoming: a name, why you want it, and the goals that get you there. It stands on Home, moving.
+          <span className="pj-start">{[`${y} resolutions`, "Get fit", "Save up"].map((t) => <button key={t} className="jr-chip" onClick={() => add(t)}>{t}</button>)}</span>
+        </div>
+      )}
+      {h.projects.map((p) => <HlProject key={p.id} p={p} h={h} today={today} api={api} fresh={p.id === fresh.current} />)}
+      <div className="hl-add pj-new">
+        <input ref={box} className="jr-in hl-add-t pj-new-t" placeholder={full ? `${HL_PROJ_MAX} projects is the most: delete one first` : "Start another chapter: name your project"} value={name} maxLength={40} aria-label="A new project's name"
+               onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
+        <button className="hl-plus" onClick={() => add()} aria-label="Start the project"><span className="msym">flag</span></button>
+      </div>
+      <div className="pj-quotes">
+        <span className="hl-cap">My lines</span>
+        <div className="hl-list">
+          {!h.quotes.length && <div className="hl-empty">Lines of your own come first in the Quotes widget on Home.</div>}
+          {h.quotes.map((q) => (
+            <div key={q.id} className="hl-todo pj-line">
+              <span className="msym" aria-hidden="true">format_quote</span>
+              <span className="hl-todo-t">{q.t}</span>
+              {q.by && <span className="hl-tags"><span className="hl-tag">{q.by}</span></span>}
+              <button className="trash-btn bin-sm hl-x" title="Delete" aria-label={`Delete ${q.t}`} onClick={(e) => rowGo(e.currentTarget, () => api.current.quoteDel(q.id))}><TrashIcon /></button>
+            </div>
+          ))}
+        </div>
+        <div className="hl-add">
+          <input ref={qBox} className="jr-in hl-add-t pj-quote-t" placeholder="A line that gets you going — who said it" value={line} maxLength={300} aria-label="Add a line of your own"
+                 onChange={(e) => setLine(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addLine(); }} />
+          <button className="hl-plus" onClick={addLine} aria-label="Add the line"><span className="msym">add</span></button>
+        </div>
+      </div>
+    </div>
+  );
+});
+/* His own first project (31 December 2026: "make one for me, the kimchi project … 2027 is the year i become kimchi"; "for people
+   that just downloaded … it's gonna be different"): put in once, on the first account of his Mac alone, with the two
+   widgets on top of his Home. After that it is his to change or delete, and it does not come back (`kimchi` in the prefs) */
+const hlIsHis = (who) => USER.id === "main" && !USER.aside && !!who && who.first === "Rassam" && who.last === "Mawardi";
+const hlKimchi = () => ({ id: uid(), name: "Kimchi", why: "2027 is the year I become Kimchi: lean, rich and up.", look: "chart", from: "2027-01-01", by: "2027-12-31",
+  goals: [["Get lean: reach my weight goal", "kg", 1], ["Train 200 times", "gym", 200], ["Reach my step goal on 250 days", "steps", 250], ["Green trading months", "count", 12],
+          ["Stick to my risk on every trade for a month", "tick", 1], ["Hit my money goal", "tick", 1]].map(([text, kind, of]) => ({ id: uid(), text, kind, of, n: 0 })) });
+const HL_KIMCHI_LINES = [["A moving man eventually meets his luck.", ""], ["I will get everything that I want.", ""], ["Hunger is the hardest part.", "Cristiano Ronaldo"]];
+// a layout with the project and the quotes in a row of their own on top, everything else a row lower
+const dgWithProject = (lay) => {
+  const rest = lay.items.filter((o) => !dgPages(o).some((p) => p.id === "hproj" || p.id === "hquote"));
+  const n = rest.reduce((m, o) => Math.max(m, parseInt(o.k.slice(1), 10) || 0), 0);
+  return dgClean({ ...lay, preset: undefined, items: [{ k: `w${n + 1}`, id: "hproj", x: 0, y: 0, w: 8, h: 3 }, { k: `w${n + 2}`, id: "hquote", x: 8, y: 0, w: 4, h: 3 }, ...rest.map((o) => ({ ...o, y: o.y + 3 }))] }, "health", HL_M);
+};
+
 /* ---------- health: the page ---------- */
 const HL_DOW_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const HL_ACT_BTNS = [{ id: "addtodo", icon: "add_task", text: "Add to-do", key: "⌘N", tip: "Add a to-do to the day on screen (⌘N)" },
@@ -21746,7 +22542,7 @@ const HL_ACT_BTNS = [{ id: "addtodo", icon: "add_task", text: "Add to-do", key: 
    and down arrows), the page and the menu following at once */
 // The day's logs first since 4 November 2026 (he chose "Health: daily cards first"): To-do, then Activity (steps, sleep),
 // then the planning cards. An order saved as the old default exactly was never arranged by hand, and takes this one
-const HL_CARDS = [["to-do", "todo", "To-do", "checklist"], ["activity", "activity", "Activity", "directions_walk"], ["shopping", "shop", "Shopping", "shopping_cart"], ["week", "week", "Week", "calendar_view_week"], ["assignments", "asg", "Assignments", "assignment"],
+const HL_CARDS = [["to-do", "todo", "To-do", "checklist"], ["activity", "activity", "Activity", "directions_walk"], ["projects", "projects", "Projects", "flag"], ["shopping", "shop", "Shopping", "shopping_cart"], ["week", "week", "Week", "calendar_view_week"], ["assignments", "asg", "Assignments", "assignment"],
                   ["body", "body", "Body", "monitor_weight"], ["diet", "diet", "Diet goal", "restaurant"], ["gym", "gym", "Gym", "fitness_center"], ["vision board", "board", "Vision board", "dashboard"]];
 const HL_CARD_NAMES = HL_CARDS.map((c) => c[0]);
 // a side's cards in a saved order: names it doesn't know dropped, a card added later standing last (every side, 29 October
@@ -22239,6 +23035,12 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
   const pageRef = useRef(null), turnSnap = useRef(null), turnLive = useRef(new Set());
   const setDay = (v) => { turnSnap.current = dayTurnTake(pageRef.current); setDayNow(v); };
   useLayoutEffect(() => { const s = turnSnap.current; turnSnap.current = null; if (s) dayTurnPlay(pageRef.current, s, turnLive.current); }, [day]);
+  // left open on today over midnight, it goes on to the new day, unless he is typing (31 December 2026)
+  const wasToday = useRef(today);
+  useEffect(() => {
+    if (day === wasToday.current && day !== today && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || "")) setDay(today);
+    wasToday.current = today;
+  }, [today]);
   // the way back to today is the date itself; told once, the first time a day other than today is on screen (the green Today
   // button that stood beside it went on 29 October 2026)
   const [todayHint, setTodayHint] = useState(false);
@@ -22295,8 +23097,11 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
   useEffect(() => () => offerUndo(null), []);        // (an Undo of the week cleared goes when Health leaves the screen)
   useEffect(() => {
     (async () => {
+      let read = false, prefs = false;
+      const none = (e) => !!e && e.message === "not found";        // nothing saved yet, as the store says it
       try {
         const res = await store.get(HL_KEY);
+        read = true;
         if (res && res.value) {
           let saved = null;
           try { saved = JSON.parse(res.value); } catch (e) {}
@@ -22309,9 +23114,10 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
           hRef.current = c; setH(c);
           hlSweep(c);
         }
-      } catch (e) {}
+      } catch (e) { if (none(e)) read = true; }
       try {
         const pr = await store.get(HL_PREFS_KEY);
+        prefs = true;
         const v = pr && pr.value ? JSON.parse(pr.value) : null;
         if (v && typeof v === "object" && !Array.isArray(v)) {
           hPrefs.current = v;
@@ -22319,7 +23125,13 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
           if (Array.isArray(v.order)) setOrder(hlCleanOrder(v.order));
           setHdash(dgClean(v.dash, "health", HL_M));
         }
-      } catch (e) {}
+      } catch (e) { prefs = none(e); }
+      if (read && prefs && !unreadable.current && !hPrefs.current.kimchi && hlIsHis(who)) {
+        const lay = dgWithProject(dgClean(hPrefs.current.dash, "health", HL_M) || dgDefault("health", HL_M));
+        setHdash(lay);
+        up((x) => ({ ...x, projects: [hlKimchi(), ...x.projects], quotes: [...HL_KIMCHI_LINES.map(([t, by]) => ({ id: uid(), t, by })), ...x.quotes] }));
+        savePrefs({ kimchi: 1, dash: lay });
+      }
       setLoaded(true);
     })();
   }, []);
@@ -22375,6 +23187,44 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
     pick: (k) => setDay(k),
     wrap: (ym) => setWrap(ym),
     phoneNow: () => phoneCheck.current(true),
+    // projects, their goals and his own lines (31 December 2026)
+    projAdd: (name) => { const id = uid(); up((x) => {
+      const y = (name.match(/\b20\d\d\b/) || [])[0], used = x.projects.length;
+      return { ...x, projects: [...x.projects, { id, name, why: "", look: HL_LOOKS[used % HL_LOOKS.length], from: y && +y > +today.slice(0, 4) ? `${y}-01-01` : today, by: y && +y >= +today.slice(0, 4) && `${y}-12-31` > today ? `${y}-12-31` : "", goals: [] }].slice(0, HL_PROJ_MAX) };
+    }); return id; },
+    projSet: (id, p) => up((x) => ({ ...x, projects: x.projects.map((q) => (q.id === id ? { ...q, ...p } : q)) })),
+    // a picture of his own; made from a ready-made one while an older one of his is kept, the older can be had back
+    projScene: (id, scene) => {
+      const was = hRef.current.projects.find((q) => q.id === id);
+      if (!was) return;
+      const put = (p) => up((x) => ({ ...x, projects: x.projects.map((q) => (q.id === id ? { ...q, ...p } : q)) }));
+      put({ look: "own", scene });
+      if (was.look !== "own" && was.scene) offerUndo("Your earlier picture", () => put({ look: "own", scene: was.scene }), "Replaced");
+    },
+    projDel: (id) => {
+      const at = hRef.current.projects.findIndex((q) => q.id === id), was = hRef.current.projects[at];
+      if (!was) return;
+      up((x) => ({ ...x, projects: x.projects.filter((q) => q.id !== id) }));
+      offerUndo(was.name, () => up((x) => ({ ...x, projects: backInto(x.projects, was, at) })));
+    },
+    goalAdd: (pid, g) => up((x) => ({ ...x, projects: x.projects.map((q) => (q.id === pid ? { ...q, goals: [...q.goals, { id: uid(), ...g }].slice(0, HL_GOAL_MAX) } : q)) })),
+    goalSet: (pid, gid, p) => up((x) => ({ ...x, projects: x.projects.map((q) => (q.id === pid ? { ...q, goals: q.goals.map((g) => (g.id === gid ? { ...g, ...p } : g)) } : q)) })),
+    goalTick: (pid, gid) => up((x) => ({ ...x, projects: x.projects.map((q) => (q.id === pid ? { ...q, goals: q.goals.map((g) => { if (g.id !== gid) return g; const { done, ...r } = g; return done ? r : { ...g, done: today }; }) } : q)) })),
+    goalStep: (pid, gid, d) => up((x) => ({ ...x, projects: x.projects.map((q) => (q.id === pid ? { ...q, goals: q.goals.map((g) => (g.id === gid ? { ...g, n: Math.max(0, g.n + d) } : g)) } : q)) })),
+    goalDel: (pid, gid) => {
+      const q = hRef.current.projects.find((o) => o.id === pid), at = q ? q.goals.findIndex((g) => g.id === gid) : -1;
+      if (at < 0) return;
+      const was = q.goals[at];
+      up((x) => ({ ...x, projects: x.projects.map((o) => (o.id === pid ? { ...o, goals: o.goals.filter((g) => g.id !== gid) } : o)) }));
+      offerUndo(was.text, () => up((x) => ({ ...x, projects: x.projects.map((o) => (o.id === pid ? { ...o, goals: backInto(o.goals, was, at) } : o)) })));
+    },
+    quoteAdd: (q) => up((x) => ({ ...x, quotes: [...x.quotes, { id: uid(), ...q }].slice(-200) })),
+    quoteDel: (id) => {
+      const at = hRef.current.quotes.findIndex((q) => q.id === id), was = hRef.current.quotes[at];
+      if (!was) return;
+      up((x) => ({ ...x, quotes: x.quotes.filter((q) => q.id !== id) }));
+      offerUndo("The line", () => up((x) => ({ ...x, quotes: backInto(x.quotes, was, at) })));
+    },
     // the shopping list: a place typed again gets the new things on its own list, not a second list
     shopPlace: (place, items) => up((x) => {
       const have = x.shop.find((q) => q.place.trim().toLowerCase() === place.toLowerCase());
@@ -22783,7 +23633,7 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
       // a part of the day page, from Home: the day page first, then the part once it is there
       if (view !== "day") { setDay(today); showDay(); setTimeout(() => sideApi.current.go(id), 90); return; }
       const page = warm.page || document;
-      const part = id === "addtodo" ? "todo" : id === "steps" || id === "sleep" ? "activity" : id === "weigh" ? "body" : id;
+      const part = id === "addtodo" ? "todo" : id === "steps" || id === "sleep" ? "activity" : id === "weigh" ? "body" : id === "quotes" ? "projects" : id;
       if (id === "sleep") page.querySelector(".hl-slp")?.scrollIntoView({ block: "center" });
       else page.querySelector(SIDE_PARTS[part])?.scrollIntoView({ block: "start" });
       // the box asked for, once its card has come in (a card is hidden until it is scrolled to, and nothing hidden takes
@@ -22792,6 +23642,7 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
       const when = (sel, fn, n = 0) => { const el = page.querySelector(sel); if (el && el.closest(".flow-card.shown")) fn(el); else if (n < 25) setTimeout(() => when(sel, fn, n + 1), 60); };
       if (id === "addtodo") when('[data-card="to-do"] .hl-add-t', (el) => el.focus({ preventScroll: true }));
       if (id === "steps") when(".hl-steps-in input", (el) => el.focus({ preventScroll: true }));
+      if (id === "quotes") when(".pj-quote-t", (el) => { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); });
       // (its pane shuts on any scroll, so it opens once the page has stood still for 180ms after the jump)
       const still = (fn) => { const on = () => { clearTimeout(t); t = setTimeout(go, 180); }, go = () => { window.removeEventListener("scroll", on, true); fn(); };
         let t = setTimeout(go, 180); window.addEventListener("scroll", on, true); };
@@ -22804,6 +23655,8 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
   useCmds(() => [{ id: "hl-sleep", icon: "bedtime", text: "Log last night's sleep", tip: "When you went to sleep and woke", run: () => sideApi.current.go("sleep") },
                  { id: "hl-weigh", icon: "monitor_weight", text: "Weigh in", tip: "Today's weight", run: () => sideApi.current.go("weigh") },
                  { id: "hl-gym", icon: "fitness_center", text: "Log a workout", tip: "A gym session", run: () => sideApi.current.go("gym") },
+                 { id: "hl-proj", icon: "flag", text: "Projects and goals", tip: "What you are becoming, and what gets you there", run: () => sideApi.current.go("projects") },
+                 { id: "hl-quote", icon: "format_quote", text: "Add a line that gets you going", tip: "Your own, first in the Quotes widget", run: () => sideApi.current.go("quotes") },
                  { id: "hl-wrap", icon: "auto_awesome", text: "This month's wrapped", tip: "Health · the month looked back on", run: () => sideApi.current.go("wrap") }]);
   // Home's layout, and what its widgets ask for: a to-do ticked for today, the time plan, a day opened, a part of today's page
   const hdashNow = useMemo(() => hdash || dgDefault("health", HL_M), [hdash]);
@@ -22816,9 +23669,11 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
         return;
       }
       if (to === "shoptick") { up((x) => ({ ...x, shop: hlShopTick(x.shop, at) })); return; }
+      if (to === "ptick") { api.current.goalTick(...at); return; }
+      if (to === "pstep") { api.current.goalStep(...at); return; }
       if (to === "plan") { setTpOpen(true); return; }
       if (to === "day") { setDay(at || today); showDay(); window.scrollTo({ top: 0 }); return; }
-      const part = { addtodo: "addtodo", steps: "steps", sleep: "sleep", gym: "gym", weigh: "weigh", body: "body", diet: "diet", board: "board", week: "week", scan: "week", todo: "todo", activity: "activity", shop: "shop" }[to];
+      const part = { addtodo: "addtodo", steps: "steps", sleep: "sleep", gym: "gym", weigh: "weigh", body: "body", diet: "diet", board: "board", week: "week", scan: "week", todo: "todo", activity: "activity", shop: "shop", projects: "projects", quotes: "quotes" }[to];
       if (!part) return;
       setDay(today); showDay();
       // (the timetable's picture: its button pressed once the week is there, still within the press that asked for it)
@@ -22920,6 +23775,11 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
     "shopping": (
           <FoldCard key="shopping" name="shopping" title="Shopping" sub={shopLeft ? `${shopLeft} to buy` : ""}>
             <HlShop shop={h.shop} api={api} />
+          </FoldCard>
+    ),
+    "projects": (
+          <FoldCard key="projects" name="projects" title="Projects" sub={h.projects.length ? `${h.projects[0].name}: ${hlProjectAt(h, h.projects[0], today).word.toLowerCase()}` : ""}>
+            <HlProjects h={h} today={today} api={api} />
           </FoldCard>
     ),
     "week": (
@@ -26824,7 +27684,7 @@ export default function PnlCalendar() {
                           <span className="msym" style={{ fontSize: 18 }}>auto_awesome</span><span>Auto</span>
                         </button>
                         {GOAL_ICONS.map((ic) => (
-                          <button key={ic} className={`goal-sym-opt${g.icon === ic ? " on" : ""}`} onClick={() => setGoalIcon(g.id, ic)}>
+                          <button key={ic} className={`goal-sym-opt${g.icon === ic ? " on" : ""}`} aria-label={ic.replace(/_/g, " ")} onClick={() => setGoalIcon(g.id, ic)}>
                             <span className="msym" style={{ fontSize: 19 }}>{ic}</span>
                           </button>
                         ))}
@@ -29473,7 +30333,7 @@ export default function PnlCalendar() {
         .wr-tile { position: relative; overflow: hidden; border-radius: 18px; padding: 16px 18px;
                    background: radial-gradient(130% 120% at 0% 0%, color-mix(in srgb, var(--acc) 17%, transparent), transparent 62%), rgba(255,255,255,0.035);
                    border: 1px solid rgba(255,255,255,0.08); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
-                   animation: wrIn .6s cubic-bezier(0.22,1,0.36,1) both; transition: transform .25s cubic-bezier(0.22,1,0.36,1), border-color .25s ease, box-shadow .25s ease; }
+                   animation: wrIn .6s cubic-bezier(0.22,1,0.36,1) backwards; transition: transform .25s cubic-bezier(0.22,1,0.36,1), border-color .25s ease, box-shadow .25s ease; }
         .wr-tile:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--acc) 40%, rgba(255,255,255,0.08)); }
         .wr-tile.wr-hero { grid-column: span 2; grid-row: span 2; display: flex; flex-direction: column; padding: 20px 22px 16px;
                    background: radial-gradient(90% 80% at 0% 0%, color-mix(in srgb, var(--acc) 24%, transparent), transparent 65%),
@@ -32970,6 +33830,7 @@ export default function PnlCalendar() {
           @keyframes overPulse { 0% { opacity: 0; } 28% { opacity: 0.9; } 100% { opacity: 0; } }
           @keyframes dgPop { from { opacity: 0; } } @keyframes dgRise { from { opacity: 0; } } @keyframes dgBump { from { opacity: 0.55; } } @keyframes dgIn { from { opacity: 0; } }
           @keyframes wdSpin { from { opacity: 0; } } @keyframes wdGrow { from { opacity: 0; } } @keyframes wdGrowX { from { opacity: 0; } } @keyframes wdPulse {}
+          @keyframes scnGo {} @keyframes scnStep {} @keyframes scnBob {} @keyframes visDrift {} @keyframes qtWord { from { opacity: 0; } }
           @keyframes dgToast { from { opacity: 0; transform: translate(-50%, 0); } }
           @keyframes wdSwap { from { opacity: 0; } } @keyframes wdChip { from { opacity: 0; } }
           @keyframes fxIn { from { opacity: 0; } } @keyframes fxOut { to { opacity: 0; } } @keyframes fxRowIn { from { opacity: 0; } } @keyframes fxRowOut { to { opacity: 0; } }
@@ -33047,6 +33908,152 @@ export default function PnlCalendar() {
                            transition: transform .6s cubic-bezier(0.22,1,0.36,1); }
         /* the to-do rows: the tick draws itself, and a done row dims with its words struck through */
         .hl-list { display: flex; flex-direction: column; gap: 4px; }
+        /* ---------- projects and quotes (31 December 2026): the moving pictures, what stands on them, the Projects card ---------- */
+        .scn { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; border-radius: inherit; contain: strict; container-type: size; }
+        .scn.in { animation: qtBy .9s ease backwards; }
+        .scn > i { position: absolute; left: 0; background-repeat: repeat-x; background-position: 0 0; animation: scnGo linear infinite; }
+        .scn > b, .scn-who > em, .scn-who u { animation: 1s linear infinite; }
+        @keyframes scnGo { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--sx), var(--sy), 0); } }
+        @keyframes scnHop { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, 7px, 0); } }
+        @keyframes scnSway { 0%, 100% { transform: translate3d(-14px, 0, 0); } 50% { transform: translate3d(14px, 0, 0); } }
+        @keyframes scnPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+        @keyframes scnCross { from { transform: translate3d(-140%, 0, 0); } to { transform: translate3d(calc(100cqw + 40%), 0, 0); } }
+        @keyframes scnBolt { 0%, 4%, 12%, 100% { opacity: 0; } 5% { opacity: 0.9; } 8% { opacity: 0.12; } 9.5% { opacity: 0.7; } }
+        .scn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(6,8,16,0.66), rgba(6,8,16,0.34) 58%, rgba(6,8,16,0.12)), linear-gradient(180deg, rgba(6,8,16,0.3), transparent 40%); }
+        .scn.dim::after { background: rgba(6,8,16,0.58); }
+        .scn-disc { position: absolute; right: 9%; top: 52px; width: 56px; height: 56px; opacity: 0.92; background-repeat: no-repeat; }
+        /* off the words: low over the hills behind a quote (faint where the box is too low for that), above the name in a wide project */
+        .wd-scn .scn:is(.sky-dawn, .sky-day, .sky-dusk, .sky-night) .scn-disc { top: auto; bottom: 104px; }
+        .wd-scn .scn.side:is(.sky-dawn, .sky-day, .sky-dusk, .sky-night) .scn-disc { bottom: 62px; opacity: 0.4; }
+        .wd-scn .scn.side.sky-chart .scn-disc { right: auto; left: 33%; top: 26px; }
+        .scn-disc.big { width: 120px; height: 120px; right: 16%; top: auto; bottom: 26px; }
+        .scn-disc.planet { width: 96px; height: 96px; top: 12%; opacity: 0.8; }
+        .sky-dawn { background: linear-gradient(180deg, #2b2350, #7a3f6b 58%, #e0885e); }
+        .sky-day { background: linear-gradient(180deg, #12395c, #2a6e95 60%, #6fb3b8); }
+        .sky-dusk { background: linear-gradient(180deg, #241a45, #74325f 56%, #e2703a); }
+        .sky-night { background: linear-gradient(180deg, #0a0f22, #16204a 58%, #38376e); }
+        .sky-chart { background: repeating-linear-gradient(0deg, rgba(160,255,210,0.05) 0 1px, transparent 1px 40px), linear-gradient(180deg, #04130f, #0a2c22 60%, #14513c); }
+        .sky-peaks { background: linear-gradient(180deg, #1a2546, #4a5c8c 60%, #d09aa4); }
+        .sky-sea { background: linear-gradient(180deg, #2a1a4a, #a0416a 52%, #f0a05a); }
+        .sky-space { background: linear-gradient(180deg, #05060f, #11123a 60%, #2b1c58); }
+        .sky-storm { background: linear-gradient(180deg, #10131f, #28304a 60%, #4c5a78); }
+        .sky-ember { background: linear-gradient(180deg, #16080c, #45141a 58%, #8f2f1c); }
+        .sky-iron { background: linear-gradient(180deg, #12162a, #232c4e 62%, #3b4672); }
+        .sky-ring { background: linear-gradient(180deg, #170a1c, #43173a 60%, #7a2844); }
+        .sky-gold { background: linear-gradient(180deg, #1f1430, #5b3350 56%, #b9793c); }
+        .sky-city { background: linear-gradient(180deg, #0b0f26, #232a63 60%, #6a4a8c); }
+        .sky-bloom { background: linear-gradient(180deg, #2f4a7a, #8a78ab 56%, #e9a5b8); }
+        .scn-disc.bolt { width: 56px; height: 132px; top: 0; right: 22%; opacity: 0; }
+        .wd-scn .scn .scn-disc.bolt, .wd-scn .scn.side .scn-disc.bolt { top: 0; bottom: auto; }
+        /* under a quote every light stands low, off the words */
+        .wd-scn .scn.q .scn-disc:not(.big):not(.bolt) { top: auto; bottom: 104px; }
+        .wd-scn .scn.q.side .scn-disc:not(.big):not(.bolt) { left: auto; right: 9%; bottom: 62px; opacity: 0.4; }
+        .wd-scn .scn.q .scn-disc.planet { bottom: 22px; right: 6%; }
+        .scn-who { position: absolute; left: 34%; z-index: 1; }
+        .scn-who.side { left: 72%; }
+        .scn-who.fly { left: auto; right: 24%; top: 46%; z-index: auto; }
+        .scn-who > em { display: block; width: 100%; height: 100%; overflow: hidden; }
+        .scn-who u { display: block; }
+        @keyframes scnStep { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--fw), 0, 0); } }
+        .scn-who u { animation-name: scnStep; }
+        @keyframes scnBob { 0%, 100% { transform: translate3d(0, -9px, 0) rotate(-5deg); } 50% { transform: translate3d(0, 9px, 0) rotate(3deg); } }
+        .pm-tile:not(:hover):not(:focus-visible) .scn * { animation: none !important; }
+        @media (prefers-reduced-motion: reduce) { .scn * { animation-play-state: paused !important; } }
+        /* the maker: ready-made tiles, Basic and Advanced */
+        .pm-make { flex: 1 0 100%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .pm-rows { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; animation: fadeDown .24s ease backwards; }
+        .pm-row { display: flex; align-items: flex-start; gap: 12px; width: 100%; }
+        .pm-row > .hl-cap { flex: 0 0 104px; line-height: 34px; }
+        .pm-row > .jr-pick { min-width: 0; }
+        .pm-grid { position: relative; width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; animation: fadeDown .24s ease backwards; }
+        .pm-tile { display: flex; flex-direction: column; gap: 6px; padding: 5px 5px 8px; border: 1px solid transparent; border-radius: 14px; background: none; color: #aab1b8; font: inherit; font-size: 12px; cursor: pointer; transition: color .18s ease; }
+        .pm-tile b { font-weight: 600; }
+        .pm-tile:hover, .pm-tile.on { color: #eef1f4; }
+        .pm-tile.on { background: color-mix(in srgb, var(--pc) 16%, transparent); border-color: var(--pc); }
+        .pm-pic { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; }
+        .pm-pic > span { position: absolute; left: 0; top: 0; width: 250%; height: 250%; transform: scale(0.4); transform-origin: 0 0; }
+        .pm-tile .scn-disc { opacity: 0.92; }
+        .pm-tile .scn-disc.bolt { opacity: 0.8; }
+        .pm-ranges { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 22px; }
+        .pj-opts .pm-range { display: block; }
+        .pm-range .wk-range { margin: 14px 0 8px; }
+        .pm-range > span { display: flex; justify-content: space-between; font-size: 12.5px; }
+        .pm-range b { color: #e8eaec; font-variant-numeric: tabular-nums; }
+        /* still when out of sight, in a preview, or with nobody there; in the warm-up's box they never run */
+        .scn.off *, .scn-rest .scn * { animation-play-state: paused; }
+        .warm-host .scn * { animation: none; }
+        .wd-scn { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: inherit; color: #eef1f4; }
+        .wd-scn > :not(.scn) { position: relative; z-index: 1; }
+        .wd-scn .wd-name, .wd-scn .wd-ico { color: #ffffff; }
+        .wd-scn .wd-sub, .wd-scn .wd-empty, .wd-scn .wd-rv { color: rgba(236,240,246,0.82); }
+        .pj-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+        .pj-body.wide { flex-direction: row; gap: 22px; }
+        .pj-left { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: none; }
+        .pj-body.wide .pj-left { flex: 0 0 46%; justify-content: flex-end; }
+        .pj-name { align-self: flex-start; max-width: 100%; padding: 3px 0; border: 0; background: none; cursor: pointer; color: #ffffff; text-align: left; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 3px 0 rgba(0,0,0,0.35); }
+        .pj-why { margin: 0; font-size: 13px; line-height: 1.42; color: rgba(236,240,246,0.88); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+        .pj-bar { display: flex; align-items: center; gap: 10px; height: 18px; font-size: 12.5px; font-variant-numeric: tabular-nums; color: #ffffff; }
+        .pj-bar > span { flex: 1; height: 8px; border-radius: 8px; background: rgba(255,255,255,0.18); overflow: hidden; }
+        .pj-bar > span > i { display: block; height: 100%; border-radius: 8px; background: var(--pc); transform-origin: 0 50%; transition: transform .8s var(--ease); }
+        .pj-rows { flex: 1; min-width: 0; }
+        .pj-body.wide .pj-rows { justify-content: flex-end; }
+        .pj-body.wide .pj-rows.up { justify-content: flex-start; }
+        .wd-rows .pj-g { min-height: 36px; margin: 0; padding: 5px 10px 5px 7px; background: rgba(8,11,20,0.46); }
+        .pj-g .wd-rt b { color: #f2f4f7; }
+        .pj-g.on .wd-rt b { color: rgba(236,240,246,0.6); }
+        .pj-g .wd-tick, .pj-goal .wd-tick { border-color: color-mix(in srgb, var(--pc) 70%, transparent); }
+        .pj-g.on .wd-tick, .pj-goal.done .wd-tick { background: var(--pc); border-color: var(--pc); }
+        .pj-goal .wd-tick:hover, .pj-g .wd-tick:hover { border-color: var(--pc); }
+        .pj-goal.done .wd-tick svg { stroke-dashoffset: 0; }
+        .pj-plus { display: grid; place-items: center; color: var(--pc); }
+        .pj-plus .msym { font-size: 17px; }
+        .pj-ring { position: relative; width: 24px; height: 24px; flex: none; display: grid; place-items: center; }
+        .pj-ring .wd-ring circle { stroke-width: 14; }
+        .pj-ring.on { border-radius: 50%; background: var(--pc); color: #0d1a26; }
+        .pj-ring.on .msym { font-size: 17px; }
+        .qt { flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+        .qt blockquote { margin: 0; font-weight: 750; line-height: 1.2; letter-spacing: -0.015em; color: #ffffff; text-wrap: pretty; text-shadow: 0 2px 14px rgba(4,6,14,0.5); }
+        .qt blockquote span { display: inline-block; animation: qtWord .62s var(--ease) backwards; animation-delay: calc(var(--q) * 55ms + 60ms); }
+        .qt figcaption { font-size: 12.5px; font-weight: 600; color: rgba(240,243,248,0.86); animation: qtBy .5s ease .5s backwards; }
+        @keyframes qtWord { from { opacity: 0; transform: translateY(0.55em) rotate(2deg); } to { opacity: 1; transform: none; } }
+        @keyframes qtBy { from { opacity: 0; } to { opacity: 1; } }
+        /* a picture on the Vision widget drifts (its own surface, transform only) */
+        .dg-cell .wd-vis.pic { overflow: hidden; }
+        .dg-cell .wd-vis.pic img, .dg-cell .wd-vis.pic canvas { animation: visDrift 26s ease-in-out infinite alternate; }
+        .scn-rest .wd-vis.pic img, .scn-rest .wd-vis.pic canvas, .warm-host .wd-vis.pic img { animation-play-state: paused; }
+        @keyframes visDrift { from { transform: scale(1.02); } to { transform: scale(1.14) translate(-2%, 2%); } }
+        .hl-burst { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 9000; pointer-events: none; }
+        .hl-burst > i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; }
+        /* a date box's own little calendar was black on the dark boxes, everywhere */
+        .jr-in::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.6; cursor: pointer; }
+        /* the card */
+        .hl-projects { display: flex; flex-direction: column; gap: 16px; }
+        .pj { --wc: var(--pc); padding: 0 12px 12px; border-radius: 20px; background: rgba(255,255,255,0.025); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05); overflow: clip; }
+        .pj-top { position: relative; height: 196px; margin: 0 -12px 12px; border-radius: 20px 20px 0 0; overflow: hidden; display: flex; align-items: flex-end; }
+        .pj-topin { position: relative; z-index: 1; flex: 1; min-width: 0; max-width: 560px; padding: 0 20px 18px; display: flex; flex-direction: column; gap: 6px; color: #eef1f4; }
+        .pj-title, .pj-whyin, .pj-gt { min-width: 0; border: 1px solid transparent; border-radius: 10px; background: none; outline: none; transition: background .18s ease, border-color .18s ease; }
+        .pj-title { width: 100%; height: 42px; margin-left: -9px; padding: 0 8px; font-family: 'Press Start 2P', 'Inter', sans-serif; -webkit-font-smoothing: none; font-size: 24px; text-transform: uppercase; color: #ffffff; text-overflow: ellipsis; }
+        .pj-whyin { width: 100%; height: 30px; margin-left: -9px; padding: 0 8px; font-size: 14px; color: rgba(236,240,246,0.92); text-overflow: ellipsis; }
+        .pj-whyin::placeholder { color: rgba(236,240,246,0.66); }
+        .pj-title:hover, .pj-whyin:hover { background: rgba(255,255,255,0.09); }
+        .pj-title:focus, .pj-whyin:focus { background: rgba(4,6,14,0.5); border-color: rgba(255,255,255,0.24); }
+        .pj-word { font-size: 12.5px; font-weight: 600; color: rgba(236,240,246,0.86); }
+        .pj-set { position: absolute; z-index: 1; right: 14px; top: 14px; width: 34px; height: 34px; padding: 0; border-radius: 11px; border: 1px solid rgba(255,255,255,0.16); background: rgba(6,8,16,0.42); color: #ffffff; cursor: pointer; display: grid; place-items: center; transition: background .18s ease; }
+        .pj-set .msym { font-size: 19px; }
+        .pj-set:hover, .pj-set.on { background: rgba(6,8,16,0.66); }
+        .pj-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; animation: fadeDown .24s ease backwards; }
+        .pj-opts label { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: #aab1b8; }
+        .pj-opts .jr-in { width: 150px; height: 34px; }
+        .pj-opts .bk-btn { margin-left: auto; height: 34px; }
+        .pj-gt { flex: 1; height: 32px; padding: 0 8px; margin-left: -6px; font-size: 14px; color: #e8eaec; text-overflow: ellipsis; }
+        .pj-gt:hover { background: rgba(255,255,255,0.04); }
+        .pj-gt:focus { background: rgba(0,0,0,0.22); border-color: rgba(255,255,255,0.1); }
+        .pj-goal.done .pj-gt { color: #8a929a; text-decoration: line-through; }
+        .pj-n { width: 92px; height: 30px; text-align: right; }
+        .pj-new { margin-top: 0; padding-top: 0; box-shadow: none; }
+        .pj-start { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .pj-quotes .hl-cap { display: block; margin-bottom: 8px; }
+        .pj-line > .msym { font-size: 20px; color: #ffb085; flex: none; margin-left: 4px; }
         /* the shopping list: a box per place, its name typed in place */
         .hl-shps { display: flex; flex-direction: column; gap: 12px; }
         .hl-shp { padding: 10px 12px 12px; border-radius: 16px; background: rgba(255,255,255,0.025); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05); }

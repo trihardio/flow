@@ -3,7 +3,21 @@
 Back to [[HOME]] · [[notes/inbox]] · Checked against the code and git on 9 November 2026: what was done since is gone from here (the 23 October stash work merged, the timetable reader, the monthly spending rule, Electron's language packs cut). Read this first next session; take each item off when it is done, and put a new one in when a session stops half way.
 
 ## Release
-- 1.2.2 is on GitHub and installed in his Applications (23 December 2026). Nothing built is waiting to be published.
+- 1.3.0 (31 December 2026) is on GitHub and in his Applications: Projects, Quotes, the 16 moving pictures and their maker, the refine pass. Nothing waits for a release.
+
+## Projects and quotes (31 December 2026): out in 1.3.0
+- **State**: finished, installed and released.
+- **Start from**: [[notes/health]] "Projects and quotes"; in the code `HL_LOOKS` (data), `DgHProj` / `DgHQuote` / `Scn` (widgets), `HlProjects` (the card), `hlKimchi` / `hlIsHis` (his own project). To go back: "load before_projects".
+- **Waiting for him**: the numbers in Kimchi's goals (200 sessions, 250 step days, 12 green months are Claude's guesses) and an amount for "Hit my money goal". How it looks and feels: he has not said yet.
+- **Not checked**: the installed app was never opened by Claude; smoothness and battery on his 120Hz screen. If he reports lag, look at the moving pictures first (`Scn`).
+
+## Moving pictures and their maker (31 December 2026): out in 1.3.0
+- **State**: finished. [[notes/health]] "The moving pictures" and "The maker"; in the code `SCN`, `Scn`, `HlScene`, `HL_PARTS`, `hlCleanScene`. To go back: "load before_animation_maker" (it holds the refine pass).
+- **Waiting for him**: how the 16 pictures and the maker look and feel; he has not said yet.
+- **Not checked**: his 120Hz screen (the hidden app drew every frame, 181 in 3 seconds, with two pictures moving). The refine pass's lag run overlapped with other tests and its numbers were thrown away: `homelag` and `cards` are worth one quiet run. Midnight on trading's year list and Health's day page was never watched happening.
+
+## Refine pass (31 December 2026): lag left to measure
+The fixes are done ([[notes/health]] "Refine pass"). Not done: a clean lag run. `homelag` ran beside another session's runs, so its numbers count for nothing; `cards` never ran. Run `homelag`, `cards` and the new moving pictures with nothing else on the graphics chip and Flow closed. The full hunt (nothing found) was before the picture maker went in.
 
 ## Fewer buttons: passes left (4 November 2026)
 He chose "whole app, in passes", keep the look ([[notes/navigation-settings]] "Fewer buttons"). Done: the command bar, the right-click menu, Home (every side), Health's week / to-dos / assignments, finance and trading day rows, the journal's trades. Left, in this order, each checked with a journey before the next:
@@ -17,7 +31,7 @@ Never cut what he designed by hand without asking: Home's toolbar and its morph,
 ## Health animations "1:1 from finance" (asked 23 October 2026): partly done
 - Done since: `.hl-cls:hover` no longer uses `filter: brightness`; the hero's rings are no longer remounted on a new day.
 - Done 10 November 2026: the title has finance's pixel flicker on opening and the letter swap on another day (`titleFlick`, `.hl-title.month-big`).
-- Left: the hero's tiles counting (`CountNum`); to-dos and classes folding away when removed, as finance's rows do. See [[notes/health]].
+- Left: the hero's tiles counting (`CountNum`); classes folding away when removed (to-dos do since 31 December 2026, `rowGo`). See [[notes/health]].
 
 ## Monthly spending rule: left to check
 Done ([[notes/money-flow-goals]]), in the test data ([[notes/dev-test-data]]). Not yet seen: the light look, MYR, a backup round trip in the app.

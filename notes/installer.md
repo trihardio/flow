@@ -48,3 +48,4 @@ His words: "make sure when a new user downloads my repo, it deletes my save and 
 ## 1.2.2, built on his Mac (11 November 2026)
 - His words: "update installation app in my mac to the newest so i can download". `npm run check`, the version to 1.2.2 (`npm version 1.2.2 --no-git-tag-version`), `npm run dmg`: `release/Flow-1.2.2-arm64.dmg` (357 MB), shown to him in Finder. Not on GitHub until the release below.
 - Release 1.2.2 (23 December 2026, "update my downloaded flow app on my mac and release update the github"): the same number, rebuilt with the e-wallet list in the picture reader; his `/Applications/Flow.app` replaced with the same build.
+- Release 1.3.0 (31 December 2026, "Put in the app, save all, release"): Projects, Quotes, the moving pictures and their maker, the refine pass; his `/Applications/Flow.app` replaced with the same build, the old one in his Trash.

@@ -53,7 +53,7 @@ A third, since 23 October 2026: **Health** (`HealthApp`; his words: "an app call
 - Before any large edit, make a backup copy of `App.jsx` so the change can be reverted.
 
 ## Unfinished work
-- [[notes/handoff]]: what is still open across sessions (brought up to date on 23 December 2026: 1.2.2 on GitHub, Done on a full Home board, the Fewer buttons passes, the model size). Read it first.
+- [[notes/handoff]]: what is still open across sessions (brought up to date on 31 December 2026: 1.3.0 on GitHub and in his app, Done on a full Home board, the Fewer buttons passes, the model size). Read it first.
 
 ## Second brain (Obsidian)
 Since 24 October 2026 the project folder is his Obsidian vault: the notes below are the same files there, read and written by him and by Claude (in Claude Code and in Claudian, the plugin in Obsidian's side panel). [[HOME]] is the map.
@@ -84,7 +84,7 @@ Until 13 October 2026 everything was in this file, and every session read all of
   - [[notes/trading]]: Trading tracker: data and sums, day tiles, the crypto journal, the IDX journal, pictures, deposits, PnL analysis, Performance, Coins / Stocks, the win / loss ring, Breakdown, test data, wrapped, currency and rates, the finance side's design on the trading sides.
   - [[notes/calculators]]: Position calculator, Stock calculator, live prices, how results arrive, undo / redo.
   - [[notes/forex]]: Forex: the MetaTrader journal, its calculator, the forex die, the trading panel as a row of three.
-  - [[notes/health]]: Health, the third app (the rings on the selections panel, to-dos, the week, activity, body, diet, gym, the vision board, steps from the iPhone, a timetable read from a picture), and what the merge with the full app chose.
+  - [[notes/health]]: Health, the third app (the rings on the selections panel, to-dos, the week, activity, body, diet, gym, the vision board, steps from the iPhone, a timetable read from a picture, projects with goals, the quotes widget and the moving pictures), and what the merge with the full app chose.
   - [[notes/worth-it]]: Worth it? (⌘B, the scales button beside Log): is a purchase worth it, a score, the usual price, the month's budget.
   - [[notes/time-plan]]: the time plan (⌘T, Home's Time plan widget): one typed line of steps and minutes, and when it ends.
   - [[notes/exchanger]]: the money exchanger (double click on the currency pill, ⌘E, Home's Exchange): its rows, its rates and where they come from, the list of currencies, its animations, and the calculator beside it.

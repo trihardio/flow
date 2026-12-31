@@ -6379,5 +6379,147 @@ const numlist = async (c) => {
   c.log("KEPT", await c.js(`(() => { const v = JSON.parse(localStorage.getItem('flow-health')); const n = v.clsNotes && Object.values(v.clsNotes)[0]; return n ? n.aboutH : 'nothing kept'; })()`));
   c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
 };
-module.exports = { numlist, clsasg, dayglide, finshot, hltitle, hlwrap, asgrich, wgmotion, glasstint, wgall, projpast, rulesince, rulepeek, duestack, golf, clsprof, hlfolder, dueshot, daily, bins, fewer, hlturn, uitour, hlkind, hldue, hlbarline, hlshop, uiastra, glasspanes, hlsleep, otherpop, edgeright, richnotes, roworder, asgfields, scorepop, wkfund, finsubs, expedit, hllessons, sidetidy, snavglass, hlarrange, hlasg, hltime, hltoday, footapps, avgwrap, edgesize, kbset, doneshots, donereal, doneglow, doneframes, hlhome, donebisect, donelag, lagtoday, stagekeys, fxdoor, worthit, morphframes, jumps, hintslide, editmorph, mergesmoke, lookall, sweep, press, polish, fixes, health, hbackup, hphone, splitdots, stackpre, stacks, incsplit, dashgap, rpcaret, incmonths, calcpad, glasslook, barcheck, timeplan, optlook4, optlook3, optfolds, optlook, rulelook, motion, motionpass, newlag, galmotion, exch2, details, exch, coldscroll, setlook, dashlook, homeenter, homelag, glassfade, dashfit, glassk, dashpre, dash, rulecheck, tileaudit, parttest, light, hunt, devacc, testdata, shotx, lagnew, tlook, safety, copyday, others, look, week, logpill, proj, backdrop, heads, year, launch, stage, intro, reset, finance, cards, pull, flow, term, idxj, hero, nospend, foot, keys, backup, dragmove, plans, pick, scoreinfo, trade: trading(false), stocks: trading(true), fx: trading("fx"), seedprep, dump, corners, firsts, rested, parts, imbox, items, bill, testlv, tiles, pxink, score81, fxdie,
+// Projects and quotes on Health (31 December 2026; `--fresh --shots`, WHO="First Last" in the environment is the name typed at
+// the login): with his own name the Kimchi project comes by itself, with another none does. Home and the day page's card in
+// both looks, a goal ticked, counted, added and deleted with Undo, a line added, the next quote, and what moves
+const projects = async (c) => {
+  const errs = () => c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`);
+  const shot = async (n) => { if (c.shots) await c.shot(n); };
+  const saved = () => c.js(`(() => { const v = JSON.parse(localStorage.getItem('flow-health') || 'null'); return v ? JSON.stringify({ projects: (v.projects || []).map((p) => [p.name, p.from, p.by, p.goals.map((g) => [g.text, g.kind, g.n, g.of, g.done || ''].join('/'))]), quotes: (v.quotes || []).map((q) => q.t + '|' + q.by) }) : 'nothing saved'; })()`);
+  const cut = (box, inn) => c.js(`(() => { const out = []; for (const w of document.querySelectorAll(${JSON.stringify(box)})) { const b = w.getBoundingClientRect(); for (const el of w.querySelectorAll(${JSON.stringify(inn)})) { if (el.closest('.scn')) continue; const r = el.getBoundingClientRect(); if (r.width && (r.bottom > b.bottom + 2 || r.right > b.right + 2)) out.push((w.dataset.w || '') + ':' + (el.className || el.tagName) + ' ' + Math.round(r.bottom - b.bottom) + '/' + Math.round(r.right - b.right)); } } return out.slice(0, 12).join(' ; ') || 'nothing cut'; })()`);
+  const set = (sel, v) => c.js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return 'no box'; el.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event('input', { bubbles: true })); return 'typed'; })()`);
+  await c.sleep(SPLASH_MS);
+  const [first, last = ""] = (process.env.WHO || "Flow").split(" ");
+  await c.js(`(() => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set, e = document.querySelectorAll('.acc-in'); [${JSON.stringify(first)}, ${JSON.stringify(last)}].forEach((v, i) => { if (e[i]) { s.call(e[i], v); e[i].dispatchEvent(new Event('input', { bubbles: true })); } }); })()`);
+  await c.sleep(400); await c.press(".acc-go"); await c.sleep(700); await c.press(".in-skip"); await c.sleep(3000);
+  await c.press(".ring-unit"); await c.sleep(1300); await c.press(".ring-unit"); await c.sleep(4200);
+  await shot("home"); c.log("SAVED", await saved()); c.log("CUT", await cut(".dg-board .wdg", ".wd-in *"));
+  c.log("MOVES", await c.js(`(() => { const a = document.getAnimations().filter((x) => x.playState === 'running' && x.effect.getTiming().iterations === Infinity); const p = new Set(); a.forEach((x) => x.effect.getKeyframes().forEach((k) => Object.keys(k).forEach((n) => p.add(n)))); return a.length + ' for ever: ' + a.map((x) => x.animationName).join(',') + ' · props ' + [...p].join(','); })()`));
+  c.log("FRAMES", await c.js(`new Promise((done) => { let last = performance.now(), worst = 0, n = 0; const t0 = last; const f = (t) => { worst = Math.max(worst, t - last); last = t; n++; if (t - t0 < 3000) requestAnimationFrame(f); else done(n + ' frames in 3s, longest gap ' + Math.round(worst) + 'ms'); }; requestAnimationFrame(f); })`));
+  const q0 = await c.js(`(document.querySelector('.qt blockquote') || {}).ariaLabel`);
+  await c.js(`document.querySelector('.wdg[data-w="hquote"] [aria-label="Another quote"]').click()`); await c.sleep(1600);
+  c.log("NEXT QUOTE", q0, "->", await c.js(`(document.querySelector('.qt blockquote') || {}).ariaLabel`));
+  const tick = await c.js(`(() => { const b = document.querySelector('.wdg[data-w="hproj"] .wd-tick:not(.pj-plus)'); if (b) b.click(); const p = document.querySelector('.wdg[data-w="hproj"] .pj-plus'); if (p) p.click(); return [!!b, !!p].join(); })()`);
+  await c.sleep(260); await shot("home-burst"); await c.sleep(1400); c.log("TICKED", tick, await saved());
+  await c.js(`document.documentElement.style.zoom = "0.5"`); await c.sleep(1200); await shot("home-all"); await c.js(`document.documentElement.style.zoom = ""`); await c.sleep(600);
+  // the card
+  await c.js(`(document.querySelector('.wdg[data-w="hproj"] .wd-title-link, .wdg[data-w="hproj"] .wd-btn') || { click() {} }).click()`); await c.sleep(2600);
+  await shot("card");
+  if (await c.js(`!document.querySelector('.pj')`)) { await set(".pj-new-t", "2027 resolutions"); await c.js(`document.querySelector('[aria-label="Start the project"]').click()`); await c.sleep(900); await shot("card-new"); }
+  await set(".pj .hl-add-t", "Learn to cook kimchi"); await c.js(`document.querySelector('[aria-label="Add the goal"]').click()`); await c.sleep(700);
+  const goals = () => c.js(`[...document.querySelectorAll('.pj-goal .pj-gt')].map((e) => e.value).join(' | ')`);
+  c.log("ADDED", await goals());
+  await c.js(`[...document.querySelectorAll('.pj-goal .trash-btn')].pop().click()`); await c.sleep(900);
+  c.log("DELETED", await goals());
+  await c.js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Undo'); if (b) b.click(); return !!b; })()`); await c.sleep(700);
+  c.log("UNDONE", await goals());
+  await set(".pj-quote-t", "\u201cStay hungry\u201d \u2014 Me"); await c.js(`document.querySelector('[aria-label="Add the line"]').click()`); await c.sleep(500);
+  await c.js(`document.querySelector('.pj-set').click()`); await c.sleep(700);
+  for (const look of ["Walk", "Climb", "Peaks", "Sea", "Space"]) { await c.js(`[...document.querySelectorAll('.pm-tile')].find((b) => b.textContent === ${JSON.stringify(look)}).click()`); await c.sleep(700); await c.js(`document.querySelector('.pj').scrollIntoView({ block: "start", behavior: "instant" })`); await c.sleep(500); await shot(`look-${look}`); }
+  c.log("CUT IN CARD", await cut(".pj, .pj-quotes", "*")); c.log("END", await saved()); c.log("ERRORS", await errs());
+  // the light look, Home and the card
+  await c.js(`(() => { const b = [...document.querySelectorAll('button[aria-label="Settings"]')].pop(); if (b) b.click(); })()`); await c.sleep(900); await c.press(".th-sw"); await c.sleep(900); await c.key("Escape"); await c.sleep(900);
+  await c.js(`document.querySelector('.pj').scrollIntoView({ block: "start", behavior: "instant" })`); await c.sleep(600); await shot("light-card");
+  await c.js(`document.querySelector('.snav-home').click()`); await c.sleep(2000); await shot("light-home"); c.log("ERRORS", await errs());
+};
+// The refine pass (31 December 2026; `--fresh --shots`): a year typed by hand in a project's Until and an assignment's due date
+// is kept, 199 of 200 is not 100%, the wrapped's tiles lift under the pointer, the calendar symbol in both looks, and a
+// drifting picture alone on Home rests with nobody there (57s of waiting)
+const refine = async (c) => {
+  const p2 = (n) => String(n).padStart(2, "0"), t = new Date(), today = `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, y = t.getFullYear() + 2;
+  const data = { steps: { [today]: 9000 }, projects: [{ id: "p1", name: "Refine", why: "", look: "road", from: today, by: `${y - 1}-12-31`, goals: [{ id: "g1", text: "Train", kind: "count", of: 200, n: 199 }] }],
+    asg: [{ id: "a1", title: "Essay", kind: "essay", due: `${y - 1}-03-10`, at: "23:59", items: [] }], board: [{ id: "b1", kind: "pic", img: "ph:3", x: 0, y: 0, w: 220, tint: 0, z: 0 }] };
+  const dash = { items: [{ k: "w1", id: "hvision", x: 0, y: 0, w: 4, h: 3 }] };
+  await c.sleep(SPLASH_MS);
+  await c.js(`(() => { const e = document.querySelector('.acc-in'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, 'Flow'); e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await c.sleep(400); await c.press(".acc-go"); await c.sleep(700); await c.press(".in-skip"); await c.sleep(3000);
+  await c.js(`localStorage.setItem('flow-health', ${JSON.stringify(JSON.stringify(data))}); localStorage.setItem('flow-health-prefs', ${JSON.stringify(JSON.stringify({ dash }))}); true`);
+  await c.js(`location.reload(); true`); await c.sleep(SPLASH_MS + 1000);
+  await c.press(".ring-unit"); await c.sleep(1400); await c.press(".ring-unit"); await c.sleep(4000);
+  const drift = () => c.js(`JSON.stringify({ rest: document.documentElement.classList.contains('scn-rest'), drift: document.getAnimations().filter((a) => a.animationName === 'visDrift').map((a) => a.playState) })`);
+  if (!process.env.QUICK) { c.log("PICTURE AT FIRST", await drift()); await c.sleep(57000); c.log("PICTURE AFTER 57s ALONE", await drift()); }
+  await c.hlDay(); await c.sleep(600);
+  const saved = (e) => c.js(`(() => { const v = JSON.parse(localStorage.getItem('flow-health')); return ${e}; })()`);
+  const type = async (sel, year) => {
+    await c.js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.scrollIntoView({ block: 'center', behavior: 'instant' }); e.focus(); })()`); await c.sleep(300);
+    // (day, month, year or month, day, year, as the system writes dates: the year stands last in both)
+    await c.js(`(() => { const e = document.activeElement; window.__typed = [e.getAttribute('type') + ' ' + navigator.language + ' focus ' + document.hasFocus()]; for (const n of ['keydown', 'input', 'change']) e.addEventListener(n, (x) => window.__typed.push(n[0] + ':' + (x.key || e.value))); })()`);
+    await c.key("Right"); await c.sleep(80); await c.key("Right"); await c.sleep(80);
+    for (const d of String(year)) { c.wc.sendInputEvent({ type: "keyDown", keyCode: d }); c.wc.sendInputEvent({ type: "char", keyCode: d }); c.wc.sendInputEvent({ type: "keyUp", keyCode: d }); await c.sleep(140); }
+    c.log("KEYS", await c.js(`window.__typed.join(' ')`));
+    await c.js(`document.activeElement.blur()`); await c.sleep(900);
+  };
+  await c.js(`document.querySelector('.pj').scrollIntoView({ block: 'center', behavior: 'instant' })`); await c.sleep(1200);
+  c.log("199 OF 200", await c.js(`document.querySelector('.pj-bar.big b').innerText`));
+  await c.js(`document.querySelector('.pj-set').click()`); await c.sleep(600);
+  await type(".pj-opts label:nth-of-type(2) input", y); c.log("UNTIL TYPED", y, "->", await saved("v.projects[0].by"));
+  if (c.shots) await c.shot("dates-dark");
+  await c.js(`document.querySelector('[data-card="assignments"]').scrollIntoView({ block: 'start', behavior: 'instant' })`); await c.sleep(1200);
+  await c.js(`(() => { const e = [...document.querySelectorAll('[data-card="assignments"] *')].filter((x) => x.children.length === 0 && x.textContent.trim() === 'Essay').pop(); if (e) (e.closest('button') || e).click(); })()`); await c.sleep(1200);
+  if (await c.js(`!!document.querySelector('[aria-label="Due date"]')`)) { await type('[aria-label="Due date"]', y); c.log("DUE TYPED", y, "->", await saved("v.asg[0].due")); await c.key("Escape"); await c.sleep(700); } else c.log("DUE TYPED", "not opened");
+  await c.js(`window.scrollTo(0, 0); document.querySelector('.hl-month-wrap').click()`); await c.sleep(2600);
+  const at = await c.js(`(() => { const e = document.querySelectorAll('.wr-grid > .wr-tile')[1], r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 20 }; })()`);
+  const up = () => c.js(`getComputedStyle(document.querySelectorAll('.wr-grid > .wr-tile')[1]).transform`);
+  const was = await up(); c.move(at.x, at.y); await c.sleep(100); c.move(at.x + 2, at.y + 1); await c.sleep(600); c.log("TILE UNDER THE POINTER", was, "->", await up());
+  await c.key("Escape"); await c.sleep(700);
+  await c.js(`(() => { const b = [...document.querySelectorAll('button[aria-label="Settings"]')].pop(); if (b) b.click(); })()`); await c.sleep(900); c.log("SHORTCUTS ROW", await c.js(`(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.kb-head .set-k small')); return Math.round(document.querySelector('.kb-peek').getBoundingClientRect().left - r.getBoundingClientRect().right) + 'px between the words and the keys'; })()`));
+  await c.press(".th-sw"); await c.sleep(900); await c.key("Escape"); await c.sleep(900);
+  await c.js(`document.querySelector('.pj').scrollIntoView({ block: 'center', behavior: 'instant' })`); await c.sleep(900); if (c.shots) await c.shot("dates-light");
+  c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
+};
+// The moving pictures and their maker (31 December 2026; `--fresh --shots`): a line of his per picture on the Quotes widget, a
+// still each (`PART=home`, `PART=card`: one half alone; `LOOK=run`: Home with that picture on the project); every ready-made one on the project's card; a new project opening on its pictures; Basic and Advanced: what is
+// saved, a strip that goes on from where it stood when its speed changes, and the one before had back with Undo
+const scenes = async (c) => {
+  const lines = ["fight", "train", "race", "run", "market", "money", "win", "fire", "storm", "star", "ocean", "mountain", "seed", "calm", "road"].map((w, i) => ({ id: "q" + i, t: `Stand on the ${w} picture and keep on going until it is done.`, by: "Me" }));
+  const own = { sky: "night", light: { k: "moon", m: "float" }, far: { k: "skyline" }, mid: { k: "towers" }, front: { k: "street" }, air: { k: "snow" }, who: { k: "eagle", m: "cross", y: 60 } };
+  const data = { quotes: lines, projects: [{ id: "p1", name: "Mine", why: "Because I said so.", look: process.env.LOOK || "own", scene: own, from: "2026-12-01", by: "2027-12-31", goals: [{ id: "g1", text: "Train", kind: "count", of: 200, n: 50 }, { id: "g2", text: "Cook", kind: "tick", of: 1, n: 0 }] }] };
+  const dash = { items: [{ k: "w1", id: "hproj", x: 0, y: 0, w: 8, h: 3 }, { k: "w2", id: "hquote", x: 8, y: 0, w: 4, h: 3 }] };
+  await c.sleep(SPLASH_MS);
+  await c.js(`(() => { const e = document.querySelector('.acc-in'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, 'Flow'); e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await c.sleep(400); await c.press(".acc-go"); await c.sleep(700); await c.press(".in-skip"); await c.sleep(3000);
+  await c.js(`localStorage.setItem('flow-health', ${JSON.stringify(JSON.stringify(data))}); localStorage.setItem('flow-health-prefs', ${JSON.stringify(JSON.stringify({ dash }))}); true`);
+  await c.js(`location.reload(); true`); await c.sleep(SPLASH_MS + 1000);
+  await c.press(".ring-unit"); await c.sleep(1400); await c.press(".ring-unit"); await c.sleep(4000);
+  const rect = (sel) => c.js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) }; })()`);
+  const saved = (e) => c.js(`(() => { const v = JSON.parse(localStorage.getItem('flow-health')); return JSON.stringify(${e}); })()`);
+  if (process.env.PART !== "card") {
+  await c.shot("home");
+  c.log("FRAMES", await c.js(`new Promise((done) => { let last = performance.now(), worst = 0, n = 0; const t0 = last; const f = (t) => { worst = Math.max(worst, t - last); last = t; n++; if (t - t0 < 3000) requestAnimationFrame(f); else done(n + ' frames in 3s, longest gap ' + Math.round(worst) + 'ms'); }; requestAnimationFrame(f); })`));
+  if (process.env.LOOK) return;      // (Home alone, with that ready-made picture on the project)
+  c.log("MOVES", await c.js(`(() => { const a = document.getAnimations().filter((x) => x.playState === 'running' && x.effect.getTiming().iterations === Infinity), p = new Set(); a.forEach((x) => x.effect.getKeyframes().forEach((k) => Object.keys(k).forEach((n) => p.add(n)))); return a.length + ': ' + a.map((x) => x.animationName).join(',') + ' · ' + [...p].join(','); })()`));
+  for (let i = 0; i < lines.length; i++) { await c.shot(`q-${String(i).padStart(2, "0")}`, await rect('.wdg[data-w="hquote"]')); await c.js(`document.querySelector('.wdg[data-w="hquote"] [aria-label="Another quote"]').click()`); await c.sleep(1500); }
+  c.log("ONE PICTURE LEFT", await c.js(`document.querySelectorAll('.wdg[data-w="hquote"] .scn').length`));
+  }
+  if (process.env.PART === "home") return;
+  await c.hlDay(); await c.sleep(900);
+  const press = (box, text) => c.js(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(box)})].find((x) => x.textContent.trim() === ${JSON.stringify(text)}); if (!b) return 'NOT FOUND ' + ${JSON.stringify(text)}; b.click(); return 'ok'; })()`);
+  const top = () => c.js(`document.querySelector('.pj').scrollIntoView({ block: "start", behavior: "instant" }); window.scrollBy({ top: -90, behavior: "instant" }); true`);
+  await top(); await c.sleep(1200); await c.js(`document.querySelector('.pj-set').click()`); await c.sleep(800); await c.shot("ready");
+  const names = await c.js(`[...document.querySelectorAll('.pm-tile')].map((b) => b.textContent).filter(Boolean)`);
+  const plays = () => c.js(`document.querySelectorAll('.pm-tile .scn').length + ' tiles, moving: ' + document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target && a.effect.target.closest('.pm-tile')).length`);
+  const over = await c.js(`(() => { const r = document.querySelectorAll('.pm-grid > .pm-tile')[2].getBoundingClientRect(); return { x: r.left + 40, y: r.top + 30 }; })()`), still = await plays();
+  c.move(over.x, over.y); await c.sleep(300); c.log("UNDER THE POINTER", still, "->", await plays());
+  c.log("GAP OVER THE TILES", await c.js(`JSON.stringify([...document.querySelector('.pm-make').children, document.querySelector('.pm-grid > .pm-tile')].map((e) => { const r = e.getBoundingClientRect(); return [e.className, Math.round(r.top), Math.round(r.bottom)]; }))`));
+  c.log("TILES", names.join(","));
+  for (const n of names.slice(1)) { await press(".pm-tile", n); await c.sleep(350); await c.shot(`p-${n}`, await rect(".pj-top")); }
+  c.log("MINE KEPT", await saved("[v.projects[0].look, v.projects[0].scene.who.k]"));
+  c.log("BASIC", await press(".pm-make .wr-seg button", "Basic")); await c.sleep(700); await c.shot("basic");
+  for (const n of ["Storm", "Race track", "Race car", "Confetti", "Fast"]) c.log("PICK", n, await press(".pm-rows .jr-chip", n)); await c.sleep(900);
+  await c.shot("basic-made"); c.log("SAVED", await saved("v.projects[0]"));
+  c.log("UNDO", await c.js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Undo'); if (b) b.click(); return !!b; })()`)); await c.sleep(900);
+  c.log("AFTER UNDO", await saved("v.projects[0].scene.who"));
+  c.log("ADV", await press(".pm-make .wr-seg button", "Advanced")); await c.sleep(700); await c.shot("adv-who");
+  c.log("FRONT", await press(".pm-rows .wr-seg button", "Front")); await c.sleep(600);
+  const where = () => c.js(`(() => { const e = document.querySelector('.pj-top .scn [data-n="front"]'), w = 160, x = new DOMMatrix(getComputedStyle(e).transform).m41; return Math.round(x * 10) / 10 + ' at ' + e.style.animationDuration; })()`);
+  const slide = (label, v) => c.js(`(() => { const e = document.querySelector('.pm-range input[aria-label="${label}"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '${v}'); e.dispatchEvent(new Event('input', { bubbles: true })); return 'ok'; })()`);
+  const w0 = await where(); await slide("Speed", 3); const w1 = await where(); await slide("Speed", 0.25); const w2 = await where(); await press(".pm-rows .jr-chip", "To the right"); const w3 = await where();
+  c.log("GOES ON FROM", w0, "|", w1, "|", w2, "| turned", w3); await slide("Height", 30); await c.sleep(900); await c.shot("adv-front"); c.log("SAVED", await saved("v.projects[0].scene"));
+  c.log("PLAIN", await c.js(`(() => { const out = []; for (const w of document.querySelectorAll('.pm-make')) { const b = w.getBoundingClientRect(); for (const e of w.querySelectorAll('button, input, .hl-cap')) { const r = e.getBoundingClientRect(); if (r.width && r.right > b.right + 2) out.push(e.textContent + Math.round(r.right - b.right)); } } return out.join() || 'nothing runs out'; })()`));
+  await c.js(`(() => { const e = document.querySelector('.pj-new-t'); e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, 'Fresh one'); e.dispatchEvent(new Event('input', { bubbles: true })); })()`); await c.js(`document.querySelector('[aria-label="Start the project"]').click()`); await c.sleep(900);
+  c.log("NEW OPENS ON PICTURES", await c.js(`document.querySelectorAll('.pj')[1].querySelectorAll('.pm-tile').length`));
+  await c.js(`(() => { const b = [...document.querySelectorAll('button[aria-label="Settings"]')].pop(); if (b) b.click(); })()`); await c.sleep(900); await c.press(".th-sw"); await c.sleep(900); await c.key("Escape"); await c.sleep(900); await top(); await c.sleep(600); await c.shot("light-adv");
+  c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
+};
+module.exports = { scenes, refine, projects, numlist, clsasg, dayglide, finshot, hltitle, hlwrap, asgrich, wgmotion, glasstint, wgall, projpast, rulesince, rulepeek, duestack, golf, clsprof, hlfolder, dueshot, daily, bins, fewer, hlturn, uitour, hlkind, hldue, hlbarline, hlshop, uiastra, glasspanes, hlsleep, otherpop, edgeright, richnotes, roworder, asgfields, scorepop, wkfund, finsubs, expedit, hllessons, sidetidy, snavglass, hlarrange, hlasg, hltime, hltoday, footapps, avgwrap, edgesize, kbset, doneshots, donereal, doneglow, doneframes, hlhome, donebisect, donelag, lagtoday, stagekeys, fxdoor, worthit, morphframes, jumps, hintslide, editmorph, mergesmoke, lookall, sweep, press, polish, fixes, health, hbackup, hphone, splitdots, stackpre, stacks, incsplit, dashgap, rpcaret, incmonths, calcpad, glasslook, barcheck, timeplan, optlook4, optlook3, optfolds, optlook, rulelook, motion, motionpass, newlag, galmotion, exch2, details, exch, coldscroll, setlook, dashlook, homeenter, homelag, glassfade, dashfit, glassk, dashpre, dash, rulecheck, tileaudit, parttest, light, hunt, devacc, testdata, shotx, lagnew, tlook, safety, copyday, others, look, week, logpill, proj, backdrop, heads, year, launch, stage, intro, reset, finance, cards, pull, flow, term, idxj, hero, nospend, foot, keys, backup, dragmove, plans, pick, scoreinfo, trade: trading(false), stocks: trading(true), fx: trading("fx"), seedprep, dump, corners, firsts, rested, parts, imbox, items, bill, testlv, tiles, pxink, score81, fxdie,
   "year-finance": yearpops("finance"), "year-crypto": yearpops("crypto"), "year-idx": yearpops("idx"), "year-fx": yearpops("fx") };

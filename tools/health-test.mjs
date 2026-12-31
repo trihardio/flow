@@ -17,7 +17,7 @@ const rest = block("const HL_KEY = ", "/* ---------- Apple Health:");
 const apple = block("/* ---------- Apple Health:", "/* ---------- health: what the page shows");
 const shotIdOk = (id) => typeof id === "string" && /^(hl-|ph:)[\w-]{1,60}$/.test(id);
 const H = new Function("shotIdOk", "rtClean", `${maths}\n${rest}\n${apple}\nreturn { hlBmi, hlBand, hlHealthy, hlBmr, hlStepKcal, hlStepKm, hlPlan, hlPlanAt, hlAddMonths, hlAddDays, hlDays, hlDow,
-  hlOn, hlRun, hl1rm, hlVolume, cleanHealth, hlOwn, hlBlank, HL_EMPTY, hlAppleRead, HL_FLOOR, hlPhoneRead, hlNumText, hlPhoneDay, hlKey };`)(shotIdOk, (h) => (typeof h === "string" ? h : ""));   // (rtClean needs a page: here what is kept is passed through)
+  hlOn, hlRun, hl1rm, hlVolume, cleanHealth, hlOwn, hlBlank, HL_EMPTY, hlAppleRead, HL_FLOOR, hlPhoneRead, hlNumText, hlPhoneDay, hlKey, hlGoalAt, hlProjectAt, hlQuoteLine, hlCleanScene };`)(shotIdOk, (h) => (typeof h === "string" ? h : ""));   // (rtClean needs a page: here what is kept is passed through)
 
 let fails = 0, checks = 0;
 const quiet = process.argv.includes("--quiet");
@@ -209,5 +209,26 @@ is("no weight found that day: the line is passed over", H.hlPhoneRead("flow-heal
 is("nothing readable", [H.hlPhoneRead("flow-health\nweight;;;"), H.hlPhoneRead(""), H.hlPhoneRead(null), H.hlPhoneRead("23/10/2026;5000")], [null, null, null, null]);
 is("a step count out of range is passed over", H.hlPhoneRead("2026-10-23;-5\n2026-10-22;900000\n2026-10-21;12").steps, { "2026-10-21": 12 });
 
+console.log("8. projects");
+{
+  const p = { id: "p", name: "2027", from: "2027-01-01", by: "2027-12-31", goals: [{ id: "a", text: "Tick", kind: "tick", done: "2027-01-02" }, { id: "b", text: "Books", kind: "count", of: 12, n: 3 },
+    { id: "c", text: "Train", kind: "gym", of: 4 }, { id: "d", text: "Walk", kind: "steps", of: 2 }, { id: "e", text: " " }] };
+  const h = H.cleanHealth({ projects: [p, { id: "x", name: " " }, { id: "y", name: "Odd", look: "nope", from: "soon", by: "2020-01-01", goals: "none" }], quotes: [{ id: "q", t: "Go", by: "Me" }, { id: "r", t: "" }],
+    gym: [{ id: "1", day: "2026-12-31" }, { id: "2", day: "2027-01-01" }, { id: "3", day: "2027-01-09" }], steps: { "2026-12-31": 9000, "2027-01-02": 8000, "2027-01-03": 7999 } });
+  is("made safe: no nameless project, goal or line; an odd picture and dates dropped", [h.projects.map((q) => [q.name, q.look, q.goals.length]), h.projects[1].from, h.quotes.length], [[["2027", "road", 4], ["Odd", "road", 0]], "", 1]);
+  const sc = { sky: "storm", pace: 2, name: "x", light: { k: "sun", m: "hop" }, front: { k: "street", v: 0.25, m: "right", y: 30 }, air: { k: "lava" }, who: { k: "car", v: 99, x: 40, z: 2, step: 0 }, far: "hills" };
+  is("a picture of his own: only known parts, moves and sizes", H.hlCleanScene(sc), { sky: "storm", pace: 2, light: { k: "sun" }, front: { k: "street", m: "right", v: 0.25, y: 30 }, who: { k: "car", x: 40, z: 2, step: 0 } });
+  is("his own kept and shown; without one, the walk", H.cleanHealth({ projects: [{ ...p, look: "own", scene: sc }, { ...p, id: "z", look: "own", scene: { sky: "no" } }] }).projects.map((q) => [q.look, !!q.scene]), [["own", true], ["road", false]]);
+  is("an end before its start is dropped", H.cleanHealth({ projects: [{ ...p, by: "2026-01-01" }] }).projects[0].by, "");
+  const at = H.hlProjectAt(h, h.projects[0], "2027-01-05");
+  is("only what happened inside it, up to today, counts", at.goals.map((q) => [q.v, q.on]), [[1, true], [3, false], [1, false], [1, false]]);
+  is("its share is its goals' average", [at.done, at.pct, at.word], [1, 50, "Day 5 of 365"]);
+  is("before, the day before, after", ["2026-12-20", "2026-12-31", "2028-01-01"].map((d) => H.hlProjectAt(h, h.projects[0], d).word), ["Starts in 12 days", "Starts tomorrow", "Finished"]);
+  is("no goals: 0, not NaN", H.hlProjectAt(h, h.projects[1], "2027-01-05").pct, 0);
+  const near = { from: "2027-01-01", by: "", goals: [{ id: "a", text: "x", kind: "count", of: 200, n: 199 }] };
+  is("199 of 200 is not 100% yet, 200 is", [199, 200].map((n) => H.hlProjectAt(h, { ...near, goals: [{ ...near.goals[0], n }] }, "2027-01-05").pct), [99, 100]);
+  is("a line and who said it", [H.hlQuoteLine("\u201cHunger is hard\u201d \u2014 Cristiano Ronaldo"), H.hlQuoteLine("never out-worked"), H.hlQuoteLine("  ")], [{ t: "Hunger is hard", by: "Cristiano Ronaldo" }, { t: "never out-worked", by: "" }, { t: "", by: "" }]);
+  is("kept in a backup, test ones left out", [H.hlOwn({ ...h, projects: [...h.projects, { id: "t", name: "T", goals: [], test: true }] }).projects.length, H.hlOwn(h).quotes.length, H.HL_EMPTY(H.hlBlank())], [2, 1, true]);
+}
 console.log(`\n${checks - fails} of ${checks} checks pass${fails ? `, ${fails} FAIL` : ""}`);
 process.exit(fails ? 1 : 0);

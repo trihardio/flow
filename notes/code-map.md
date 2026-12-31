@@ -3,12 +3,12 @@
 Back to [[HOME]] · Made by `tools/vault/codemap.mjs`, run by `npm run check`: **don't edit by hand**. The numbers are lines of `src/App.jsx` (or `electron/main.cjs`) at the last check: read the file at that line instead of searching it. A file edited since the last check may have moved by a few lines.
 
 ## Key tables and helpers
-`store` 379 · `rawStore` 333 · `flowEl` 281 · `ld` 127 · `toLight` 164 · `lightCss` 310 · `LIGHT_EXTRA` 1322 · `PAGE_BG` 1287 · `TILE` 1781 · `LG_LENS` 149 · `GLASS_KEY` 134 · `glassK` 137 · `THEME_KEY` 113 · `migrateSpending` 1634 · `migrateIncomes` 1688 · `MAX_AMOUNT` 1613 · `fmt` 23428 · `fmtLive` 23449 · `liveText` 1250 · `curBody` 7197 · `curLive` 7205 · `sanitizeAmount` 2729 · `grp` 7598 · `SHOT_KEYS` 6984 · `CARD_TINT` 9446 · `DG_W` 10554 · `DG_SIZE` 10545 · `DGH` 11021 · `dgPlan` 11028 · `dgRoom` 11023 · `dgRows` 11040 · `projectMonth` 6613 · `useCmds` 1545 · `openCtx` 1491 · `warmWhenIdle` 610 · `warmFonts` 1211 · `YEARS` 15276 · `hlReadTimetable` 20642 · `hlAsgReadMany` 19516 · `CROC_LOGO` 2077
+`store` 379 · `rawStore` 333 · `flowEl` 281 · `ld` 127 · `toLight` 164 · `lightCss` 310 · `LIGHT_EXTRA` 1322 · `PAGE_BG` 1287 · `TILE` 1781 · `LG_LENS` 149 · `GLASS_KEY` 134 · `glassK` 137 · `THEME_KEY` 113 · `migrateSpending` 1634 · `migrateIncomes` 1688 · `MAX_AMOUNT` 1613 · `fmt` 24288 · `fmtLive` 24309 · `liveText` 1250 · `curBody` 7197 · `curLive` 7205 · `sanitizeAmount` 2729 · `grp` 7598 · `SHOT_KEYS` 6984 · `CARD_TINT` 9446 · `DG_W` 10554 · `DG_SIZE` 10545 · `DGH` 11025 · `dgPlan` 11032 · `dgRoom` 11027 · `dgRows` 11044 · `projectMonth` 6613 · `useCmds` 1545 · `openCtx` 1491 · `warmWhenIdle` 610 · `warmFonts` 1211 · `YEARS` 15767 · `hlReadTimetable` 21220 · `hlAsgReadMany` 20094 · `CROC_LOGO` 2077
 
 ## Shared pieces (every side)
 Notes: [[notes/style]]
 
-`BkTip` 533 · `Linger` 555 · `CountNum` 1831 · `Num` 1843 · `CurrencyRoll` 1960 · `DigitRoll` 1973 · `InfoTip` 2281 · `FinShotRows` 4096 · `FinShotSheet` 4159 · `PlusIcon` 6929 · `MinusIcon` 6935 · `CurRoll` 7222 · `SlideSeg` 7239 · `Pick` 7270
+`BkTip` 533 · `Linger` 555 · `CountNum` 1831 · `Num` 1843 · `CurrencyRoll` 1960 · `DigitRoll` 1973 · `InfoTip` 2281 · `FinShotRows` 4096 · `FinShotSheet` 4159 · `PlusIcon` 6929 · `MinusIcon` 6935 · `CurRoll` 7222 · `SlideSeg` 7239 · `Pick` 7270 · `Scn` 13639 · `ScnSwap` 13709
 
 ## Undo
 Notes: [[notes/data-export-undo]]
@@ -28,7 +28,7 @@ Notes: [[notes/charts]]
 ## Panels before an app
 Notes: [[notes/stage]]
 
-`SimChip` 1987 · `CardPattern` 2021 · `CrocLogo` 2078 · `CardFace` 2319 · `PuzzleBody` 2337 · `ArenaSkin` 2364 · `ArenaBody` 2372 · `Chevron` 2403 · `PythonBody` 2410 · `CoinFace` 2577 · `BtcCoin` 2586 · `FxDie` 2607 · `IdxGlobe` 2698 · `RollWord` 3588 · `HlRings3D` 23120 · `FaWallet` 23158 · `FaCoin` 23172 · `FaGlobe` 23183 · `FaDie` 23194 · `FootLogo` 23206
+`SimChip` 1987 · `CardPattern` 2021 · `CrocLogo` 2078 · `CardFace` 2319 · `PuzzleBody` 2337 · `ArenaSkin` 2364 · `ArenaBody` 2372 · `Chevron` 2403 · `PythonBody` 2410 · `CoinFace` 2577 · `BtcCoin` 2586 · `FxDie` 2607 · `IdxGlobe` 2698 · `RollWord` 3588 · `HlRings3D` 23980 · `FaWallet` 24018 · `FaCoin` 24032 · `FaGlobe` 24043 · `FaDie` 24054 · `FootLogo` 24066
 
 ## Accounts
 Notes: [[notes/accounts]]
@@ -48,17 +48,17 @@ Notes: [[notes/split-bill]]
 ## Year and month panels, wrapped
 Notes: [[notes/year-month-panels]]
 
-`PxCount` 3273 · `PxFig` 3274 · `WrHeroNum` 3303 · `WrList` 5461 · `CatTitleReel` 6451 · `CatReel` 6907 · `Reveal` 9428 · `FoldCard` 9449 · `PnlCalendar` 23225
+`PxCount` 3273 · `PxFig` 3274 · `WrHeroNum` 3303 · `WrList` 5461 · `CatTitleReel` 6451 · `CatReel` 6907 · `Reveal` 9428 · `FoldCard` 9449 · `PnlCalendar` 24085
 
 ## Trading
 Notes: [[notes/trading]]
 
-`TradeQuickLog` 4326 · `AnChart` 9050 · `PnlAnalysis` 9179 · `CoinRing` 9363 · `PairBox` 9499 · `SideChip` 9510 · `Shot` 9645 · `ShotView` 9659 · `JrRow` 9708 · `TradeSheet` 9714 · `TradeView` 9966 · `IdxBreakdown` 10058 · `DepositBox` 10105 · `TradeJournal` 10156 · `TradeTracker` 15044
+`TradeQuickLog` 4326 · `AnChart` 9050 · `PnlAnalysis` 9179 · `CoinRing` 9363 · `PairBox` 9499 · `SideChip` 9510 · `Shot` 9645 · `ShotView` 9659 · `JrRow` 9708 · `TradeSheet` 9714 · `TradeView` 9966 · `IdxBreakdown` 10058 · `DepositBox` 10105 · `TradeJournal` 10156 · `TradeTracker` 15535
 
 ## Money flow, goals, debts
 Notes: [[notes/money-flow-goals]]
 
-`SecHead` 4671 · `InsFold` 4685 · `Debts` 4788 · `SubPick` 4987 · `Subs` 4998 · `GoalRing` 6117 · `GoalBar` 6131 · `SplitBar` 6149 · `ProjChart` 6793 · `RulePop` 7348 · `InsB` 23223
+`SecHead` 4671 · `InsFold` 4685 · `Debts` 4788 · `SubPick` 4987 · `Subs` 4998 · `GoalRing` 6117 · `GoalBar` 6131 · `SplitBar` 6149 · `ProjChart` 6793 · `RulePop` 7348 · `InsB` 24083
 
 ## Weekly expenses
 Notes: [[notes/weekly-plans]]
@@ -78,27 +78,27 @@ Notes: [[notes/calculators]]
 ## Home widgets
 Notes: [[notes/dashboard]]
 
-`DgHead` 11047 · `DgChip` 11061 · `DgEmpty` 11079 · `DgAv` 11083 · `DgCat` 11089 · `DgLine` 11094 · `DgBars` 11124 · `DgSpendBars` 11141 · `DgRing` 11158 · `DgStat` 11175 · `DgFig` 11177 · `DgDots` 11184 · `DgStreakBody` 11215 · `DgBal` 11227 · `DgPnl` 11295 · `DgWin` 11351 · `DgCurve` 11400 · `DgCal` 11443 · `DgYear` 11479 · `DgNames` 11502 · `DgRecent` 11543 · `DgPrices` 11629 · `DgStreak` 11678 · `DgToday` 11706 · `DgSides` 11737 · `DgActs` 11807 · `DgFToday` 11835 · `DgFMonth` 11887 · `DgFWeek` 11918 · `DgFCal` 11954 · `DgFCats` 11989 · `DgFRecent` 12032 · `DgFGoals` 12064 · `DgFDebts` 12102 · `DgFYear` 12132 · `DgFIncome` 12154 · `DgArc` 12865 · `DgHBars` 12875 · `DgHWeekRings` 12888 · `DgHScore` 12902 · `DgHRings` 12933 · `DgHSteps` 12967 · `DgHHeat` 12992 · `DgHNext` 13031 · `DgHTodo` 13078 · `DgHShop` 13108 · `DgHWeight` 13135 · `DgHFuel` 13159 · `DgHBmi` 13180 · `DgHGym` 13203 · `DgMedal` 13281 · `DgHAwards` 13290 · `DgHVision` 13329 · `DashWidget` 13474 · `DgStack` 13493 · `DgGallery` 13683 · `DgPresets` 13814 · `HomeDash` 14508
+`DgHead` 11051 · `DgChip` 11065 · `DgEmpty` 11083 · `DgAv` 11087 · `DgCat` 11093 · `DgLine` 11098 · `DgBars` 11128 · `DgSpendBars` 11145 · `DgRing` 11162 · `DgStat` 11179 · `DgFig` 11181 · `DgDots` 11188 · `DgStreakBody` 11219 · `DgBal` 11231 · `DgPnl` 11299 · `DgWin` 11355 · `DgCurve` 11404 · `DgCal` 11447 · `DgYear` 11483 · `DgNames` 11506 · `DgRecent` 11547 · `DgPrices` 11633 · `DgStreak` 11682 · `DgToday` 11710 · `DgSides` 11741 · `DgActs` 11811 · `DgFToday` 11839 · `DgFMonth` 11891 · `DgFWeek` 11922 · `DgFCal` 11958 · `DgFCats` 11993 · `DgFRecent` 12036 · `DgFGoals` 12068 · `DgFDebts` 12106 · `DgFYear` 12136 · `DgFIncome` 12158 · `DgArc` 12869 · `DgHBars` 12879 · `DgHWeekRings` 12892 · `DgHScore` 12906 · `DgHRings` 12937 · `DgHSteps` 12971 · `DgHHeat` 12996 · `DgHNext` 13035 · `DgHTodo` 13082 · `DgHShop` 13112 · `DgHWeight` 13139 · `DgHFuel` 13163 · `DgHBmi` 13184 · `DgHGym` 13207 · `DgMedal` 13285 · `DgHAwards` 13294 · `DgHVision` 13333 · `DgHProj` 13749 · `DgHQuote` 13807 · `DashWidget` 13965 · `DgStack` 13984 · `DgGallery` 14174 · `DgPresets` 14305 · `HomeDash` 14999
 
 ## Money exchanger
 Notes: [[notes/exchanger]]
 
-`DgFx` 12189 · `FxRoll` 14031 · `CalcPad` 14139 · `FxDoor` 14202 · `Exchanger` 14227
+`DgFx` 12193 · `FxRoll` 14522 · `CalcPad` 14630 · `FxDoor` 14693 · `Exchanger` 14718
 
 ## Time plan
 Notes: [[notes/time-plan]]
 
-`TpFig` 12423 · `TpRows` 12430 · `DgPlan` 12457 · `TimePlan` 12497
+`TpFig` 12427 · `TpRows` 12434 · `DgPlan` 12461 · `TimePlan` 12501
 
 ## Worth it
 Notes: [[notes/worth-it]]
 
-`WiStrip` 12708 · `WorthIt` 12719
+`WiStrip` 12712 · `WorthIt` 12723
 
 ## Health
 Notes: [[notes/health]]
 
-`HlNum` 17621 · `HlRings` 17642 · `HlMini` 17662 · `HlTodos` 17706 · `HlShopAdd` 17803 · `HlShopName` 17816 · `HlShop` 17823 · `ColorPick` 17904 · `HlSlide` 17977 · `TimeField` 18042 · `HlLibEdit` 18103 · `HlWeek` 18134 · `HlClsAll` 18617 · `HlReveal` 18776 · `HlOpenWith` 18794 · `HlLesItem` 18818 · `RichBox` 18912 · `HlLesson` 19082 · `HlClsNotes` 19139 · `HlAsg` 19633 · `HlAsgScanSheet` 19971 · `HlAsgRow` 20055 · `HlAsgList` 20087 · `HlHeads` 20168 · `HlScanSheet` 20704 · `HlSleepLog` 20818 · `HlMonthTip` 20902 · `HlActivity` 20918 · `HlBody` 21222 · `HlWeightChart` 21278 · `HlDiet` 21311 · `HlNumLive` 21392 · `HlGym` 21407 · `HlBoard` 21545 · `CardArrange` 21763 · `HlWrapped` 21960 · `HealthApp` 22231
+`HlGoalMark` 13738 · `HlNum` 18178 · `HlRings` 18199 · `HlMini` 18219 · `HlTodos` 18284 · `HlShopAdd` 18381 · `HlShopName` 18394 · `HlShop` 18401 · `ColorPick` 18482 · `HlSlide` 18555 · `TimeField` 18620 · `HlLibEdit` 18681 · `HlWeek` 18712 · `HlClsAll` 19195 · `HlReveal` 19354 · `HlOpenWith` 19372 · `HlLesItem` 19396 · `RichBox` 19490 · `HlLesson` 19660 · `HlClsNotes` 19717 · `HlAsg` 20211 · `HlAsgScanSheet` 20549 · `HlAsgRow` 20633 · `HlAsgList` 20665 · `HlHeads` 20746 · `HlScanSheet` 21282 · `HlSleepLog` 21396 · `HlMonthTip` 21480 · `HlActivity` 21496 · `HlBody` 21800 · `HlWeightChart` 21856 · `HlDiet` 21889 · `HlNumLive` 21970 · `HlGym` 21985 · `HlBoard` 22123 · `HlLine` 22323 · `HlDate` 22331 · `HlPickRow` 22348 · `HlRange` 22354 · `HlScene` 22359 · `HlProject` 22410 · `HlProjects` 22478 · `CardArrange` 22559 · `HlWrapped` 22756 · `HealthApp` 23027
 
 ## The Mac shell (electron/main.cjs)
 Notes: [[notes/shell]]
@@ -137,76 +137,77 @@ Its own banners. The stylesheet is one template near the end: liquid glass, Home
 - 9517 pictures on a trade (crypto journal)
 - 9670 trading journal (crypto day panel)
 - 10516 Home: the dashboard of every side (20 October 2026)
-- 10686 the board's arithmetic: places in cells, never in pixels
-- 10845 the widgets' figures
-- 10984 what each side's widgets read, worked out once per change of its figures
-- 11013 fitting a widget's pieces into its room
-- 11046 the widgets' parts
-- 11226 the trading widgets
-- 11834 the finance widgets
-- 14666 moving and resizing: the page is written to directly while the pointer moves
-- 14826 the other edits: each saved at once
-- 15089 currency, exchange rates and the calculator's last levels: kept apart from the trades
-- 15181 data: load once, then every change is written in order
-- 15304 header year: the digits flicker from the normal font into the pixel font when the panel opens
-- 15315 year stack: one scroll step per year
-- 15373 month title flicker: the same one as the finance side
-- 15396 the selected day and its trades
-- 15453 chart pop-up: its own month / year, so browsing in it never moves the panel behind
-- 15535 PnL analysis: its time frame, and the balance that its percentage and asset charts stand on
-- 15573 the month in detail: coins, sides, best and worst trade
-- 15592 wrapped: a year or a month looked back on, in the finance side's own pop-up
-- 15703 backup: export / import the trades
-- 15765 test data: adds to what's there; every generated trade carries test: true so it can be removed again
-- 16066 performance: win rate, verdict and the numbers behind it
-- 16168 coins: what each one made or lost this month
-- 16210 CHART
-- 16372 wrapped: the pop-up
-- 17135 health: the maths (tools/health-test.mjs reads everything from here to "the maths end")
-- 17233 health: the maths end
-- 17550 health: what the page shows, worked out from the data
-- 17640 health: the rings (Apple's, in this app's colours): steps outside, kcal moved, to-dos inside
-- 20698 health: reading a timetable end
-- 21738 health: the page
-- 22372 everything a card can change, as one ref: the cards are memo'd and redraw only when what they show changes
-- 22753 what the page shows
-- 22831 backup
-- 23614 backup: export / import the whole dataset
-- 23715 test data (for trying the app out)
-- 24118 recap ("wrapped") for a month or a year
-- 24288 year stack: one scroll step per year
-- 24879 categories
-- 25009 chart pop-up: its own month / year
-- 25061 ghost .000 helper
-- 25112 weekly expense chart
-- 25394 money flow (sankey)
-- 25407 insights
-- 25862 money efficiency score
-- 26096 how the score is worked out (the number in the ring, pressed)
-- 26211 month-end projection (money flow, between the efficiency score and the insights)
-- 26410 test-data settings pop-up
-- 26411 recap modal
-- 26723 insights drop-down (inside money flow)
-- 26785 goals
-- 26933 dot add/remove animation
-- 26957 CHART
-- 27219 launch card (3D tilt + cursor light)
-- 27364 open app panel: FLOW splash at app start, and again whenever the footer logo is pressed
-- 27914 liquid glass surfaces
-- 27999 trading panel (work in progress)
-- 28421 greeting (card -> year)
-- 28444 year opening animation
-- 28583 year stack
-- 28614 launch screen
-- 28696 stage: wallet (phase 1) -> card (phase 2)
-- 28889 Arena lambskin holder
-- 28964 python holder
-- 29008 card faces
-- 29145 selections panel: the trading coin
-- 29320 trading selection: the IDX globe (Indonesian stocks)
-- 29363 metal cards
-- 29431 leather card holder
-- 30431 open app panel
-- 30488 warm-up (see the top of the file): filed screens drawn for a few frames, all but invisibly
-- 31751 LIQUID GLASS (12 October 2026)
-- 31887 HOME: the trading dashboard (20 October 2026)
+- 10690 the board's arithmetic: places in cells, never in pixels
+- 10849 the widgets' figures
+- 10988 what each side's widgets read, worked out once per change of its figures
+- 11017 fitting a widget's pieces into its room
+- 11050 the widgets' parts
+- 11230 the trading widgets
+- 11838 the finance widgets
+- 15157 moving and resizing: the page is written to directly while the pointer moves
+- 15317 the other edits: each saved at once
+- 15580 currency, exchange rates and the calculator's last levels: kept apart from the trades
+- 15672 data: load once, then every change is written in order
+- 15795 header year: the digits flicker from the normal font into the pixel font when the panel opens
+- 15806 year stack: one scroll step per year
+- 15864 month title flicker: the same one as the finance side
+- 15887 the selected day and its trades
+- 15944 chart pop-up: its own month / year, so browsing in it never moves the panel behind
+- 16026 PnL analysis: its time frame, and the balance that its percentage and asset charts stand on
+- 16064 the month in detail: coins, sides, best and worst trade
+- 16083 wrapped: a year or a month looked back on, in the finance side's own pop-up
+- 16194 backup: export / import the trades
+- 16256 test data: adds to what's there; every generated trade carries test: true so it can be removed again
+- 16557 performance: win rate, verdict and the numbers behind it
+- 16659 coins: what each one made or lost this month
+- 16701 CHART
+- 16863 wrapped: the pop-up
+- 17626 health: the maths (tools/health-test.mjs reads everything from here to "the maths end")
+- 17724 health: the maths end
+- 18107 health: what the page shows, worked out from the data
+- 18197 health: the rings (Apple's, in this app's colours): steps outside, kcal moved, to-dos inside
+- 21276 health: reading a timetable end
+- 22534 health: the page
+- 23184 everything a card can change, as one ref: the cards are memo'd and redraw only when what they show changes
+- 23603 what the page shows
+- 23686 backup
+- 24474 backup: export / import the whole dataset
+- 24575 test data (for trying the app out)
+- 24978 recap ("wrapped") for a month or a year
+- 25148 year stack: one scroll step per year
+- 25739 categories
+- 25869 chart pop-up: its own month / year
+- 25921 ghost .000 helper
+- 25972 weekly expense chart
+- 26254 money flow (sankey)
+- 26267 insights
+- 26722 money efficiency score
+- 26956 how the score is worked out (the number in the ring, pressed)
+- 27071 month-end projection (money flow, between the efficiency score and the insights)
+- 27270 test-data settings pop-up
+- 27271 recap modal
+- 27583 insights drop-down (inside money flow)
+- 27645 goals
+- 27793 dot add/remove animation
+- 27817 CHART
+- 28079 launch card (3D tilt + cursor light)
+- 28224 open app panel: FLOW splash at app start, and again whenever the footer logo is pressed
+- 28774 liquid glass surfaces
+- 28859 trading panel (work in progress)
+- 29281 greeting (card -> year)
+- 29304 year opening animation
+- 29443 year stack
+- 29474 launch screen
+- 29556 stage: wallet (phase 1) -> card (phase 2)
+- 29749 Arena lambskin holder
+- 29824 python holder
+- 29868 card faces
+- 30005 selections panel: the trading coin
+- 30180 trading selection: the IDX globe (Indonesian stocks)
+- 30223 metal cards
+- 30291 leather card holder
+- 31291 open app panel
+- 31348 warm-up (see the top of the file): filed screens drawn for a few frames, all but invisibly
+- 32611 LIQUID GLASS (12 October 2026)
+- 32747 HOME: the trading dashboard (20 October 2026)
+- 33911 projects and quotes (31 December 2026): the moving pictures, what stands on them, the Projects card
