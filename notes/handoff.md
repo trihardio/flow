@@ -3,11 +3,12 @@
 Back to [[HOME]] · [[notes/inbox]] · Checked against the code and git on 9 November 2026: what was done since is gone from here (the 23 October stash work merged, the timetable reader, the monthly spending rule, Electron's language packs cut). Read this first next session; take each item off when it is done, and put a new one in when a session stops half way.
 
 ## Release
-- 1.3.1 (1 January 2027): the picture readers, a quote a day, goals linked to trading and finance. See [[notes/installer]].
+- 1.3.2 (1 January 2027): the expenses reader on his real screenshots, Health's lag fix. 1.3.1 the same day: the picture readers, a quote a day, linked goals. See [[notes/installer]].
 
 ## Picture readers (1 January 2027): out in 1.3.1
 - **State**: finished ([[notes/health]] "The picture readers, all of them"). To go back: "load before_better_reader".
-- **Waiting for him**: a real screenshot that still fails. Which ones failed before is not known: the tests are drawn look-alikes and made-up layouts. One of his: `node tools/ocr/fixtures.mjs --read <picture>` gives its lines for a new fixture.
+- **Out in 1.3.2**: the expenses reader rebuilt on his three real screenshots and 32 unseen ones, and a fault of 1.3.1's own fixed (a date lost in the vote). [[notes/finance-day]].
+- **Waiting for him**: whether a bank's wallet top-up should come unticked (it does now).
 
 ## A quote a day, and goals linked to trading and finance (31 December 2026): out in 1.3.1
 - [[notes/health]] "A quote a day" and "Goals linked to the other sides". To go back: "load before_daily_quote".
@@ -24,9 +25,6 @@ Back to [[HOME]] · [[notes/inbox]] · Checked against the code and git on 9 Nov
 - **State**: finished. [[notes/health]] "The moving pictures" and "The maker"; in the code `SCN`, `Scn`, `HlScene`, `HL_PARTS`, `hlCleanScene`. To go back: "load before_animation_maker" (it holds the refine pass).
 - **Waiting for him**: how the 16 pictures and the maker look and feel; he has not said yet.
 - **Not checked**: his 120Hz screen (the hidden app drew every frame, 181 in 3 seconds, with two pictures moving). The refine pass's lag run overlapped with other tests and its numbers were thrown away: `homelag` and `cards` are worth one quiet run. Midnight on trading's year list and Health's day page was never watched happening.
-
-## Refine pass (31 December 2026): lag left to measure
-The fixes are done ([[notes/health]] "Refine pass"). Not done: a clean lag run. `homelag` ran beside another session's runs, so its numbers count for nothing; `cards` never ran. Run `homelag`, `cards` and the new moving pictures with nothing else on the graphics chip and Flow closed. The full hunt (nothing found) was before the picture maker went in.
 
 ## Fewer buttons: passes left (4 November 2026)
 He chose "whole app, in passes", keep the look ([[notes/navigation-settings]] "Fewer buttons"). Done: the command bar, the right-click menu, Home (every side), Health's week / to-dos / assignments, finance and trading day rows, the journal's trades. Left, in this order, each checked with a journey before the next:

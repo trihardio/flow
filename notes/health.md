@@ -410,4 +410,5 @@ His words: "i want you to overall improve the ai read screenshot on the app caus
 - **Assignments** (`hlAsgReadMany`): a title over its due line (Canvas, Classroom) took the NEXT one's date, in silence: read the right way now. New: title and date in one line, one assignment's own page ("Opened:" is not the due date), Moodle's "Assignment is due · BTW1042".
 - **Slips put right** (`hlOcrFix`): "1O:00", "l3:00", "2:00prn", "Thư, 12 Nov".
 - **Tests**: `*-layouts.json` in `tools/ocr/fixtures` (21 small made-up layouts, in `npm run check`); six new drawn pictures in `make.cjs` (five expenses, one Canvas list). The Mac's own reading: 73 of 73 at full size, 25 of 25 on a 4032 px tilted receipt and a 7,234 px long list.
+- **The vote's own fault** (same day, in 1.3.1): a reading that had split "28/12 TARIKAN ATM" in two outvoted the whole line and its date was lost. Only readings of about the same length vote on a line now. Russian look-alike letters ("CAК") are made Latin (`hlLatin`).
 - **Still hard**: text about 7 px high (a big screen shrunk to 640 px) is misread in places; a picture sent through a chat app at low quality was not tried.

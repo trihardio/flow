@@ -4024,19 +4024,27 @@ const QlDate = ({ back, open, onOpen, onPick }) => {
    same line (the shop), or no currency but a sign, DB or CR ("25.000,00 DB"); with none of those, a column of bare figures
    at the right. A receipt with a currency on every line is its Total alone. Balances, limits and a month's total spent are
    left out. A date may have a time or a weekday with it, be "Today" / "Yesterday", or stand under each shop. */
-const FIN_SHOT_C = "MYR|RM|IDR|Rp|USD|US\\$|SGD|S\\$|EUR|GBP|AUD|JPY|THB|\\$", FIN_SHOT_F = "\\d[\\dOoQlI|]*(?:\\s?[.,]\\s?[\\dOoQlI|]+)*";
+const FIN_SHOT_C = "MYR|RM|IDR|Rp|USD|US\\$|SGD|S\\$|EUR|GBP|AUD|JPY|THB|\\$", FIN_SHOT_F = "(?:\\d|[OlI](?=[.,\\d]))[\\dOoQlI|]*(?:\\s?[.,]\\s?[\\dOoQlI|]+)*";
 // [words before] [sign] currency [sign] figure [CR / DB] · the currency after the figure · no currency, but a sign on the figure or CR / DB
-const FIN_SHOT_AMT = new RegExp(`^(.*?)([-−–+]?)\\s*(?<![A-Za-z])(${FIN_SHOT_C})\\.?\\s*([-−–+]?)\\s*(${FIN_SHOT_F})\\s*(CR|DB|DR)?$`, "i");
+const FIN_SHOT_AMT = new RegExp(`^(.*?)([-−–+]?)\\s*(?<![A-Za-z])(${FIN_SHOT_C})\\.?\\s*([-−–+]?)\\s*(${FIN_SHOT_F})\\s*(CR|DB|DR|[-−–+])?$`, "i");
 const FIN_SHOT_AMT2 = new RegExp(`^(.*?)([-−–+]?)\\s*(?<![\\d.,])(${FIN_SHOT_F})\\s*(MYR|RM|IDR|USD|SGD|EUR|GBP|AUD|JPY|THB)\\s*(CR|DB|DR)?$`, "i");
-const FIN_SHOT_AMT3 = /^(.*?)(?<!\S)([-−–+]?)(\d[\d.,]*[.,]\d{2,3})\s*(CR|DB|DR)?$/i;
-const FIN_SHOT_TOPUP = /^top[\s-]*up\s+from\b/i;
-const FIN_SHOT_NOT = /\b(balance|baki|saldo|available|limit|outstanding|minimum|voucher|discount|diskon|diskaun|spent|spending|pengeluaran|pemasukan|money (in|out)|uang (masuk|keluar))\b|^(grand\s*)?total\b/i;
+const FIN_SHOT_AMT3 = /^(.*?)(?<!\S)([-−–+]?)(\d[\d.,]*[.,]\d{2,3})\s*(CR|DB|DR|[-−–+])?$/i;
+// money put in a wallet: in the wallet's own list not a payment at all; at the bank ("GRABPAY-EC", "TNG EWALLET RELOAD") moved, not
+// spent yet (what the wallet pays is in its own list). A phone's credit, a meter's or a game's is spending
+const FIN_SHOT_TOPUP = /\b(top[\s-]?up|reload|isi saldo|isi ulang)\b/i, FIN_SHOT_TOPUP_NOT = /\b(pulsa|paket|data|hotlink|celcom|digi|maxis|umobile|telkomsel|indosat|xl|prepaid|token|pln|game|diamonds?)\b/i;
+const FIN_SHOT_WALLET = /\bgrabpay-?\s?ec\b|^grabpay$/i;
+const FIN_SHOT_NOT = /\b(bal|balance|baki|saldo|available|limit|outstanding|minimum|voucher|discount|diskon|diskaun|(total|amount) spent|spent (this|in|on)|spending|pengeluaran|pemasukan|money (in|out)|uang (masuk|keluar))\b|^(grand\s*)?total\b/i;
 const FIN_SHOT_TOTAL = /\b(grand\s*total|total|jumlah|amount\s*(due|paid|payable))\b/i, FIN_SHOT_TOTAL_NOT = /sub\s*-?\s*total|qty|item|disc|diskon|diskaun|saving|hemat|tax|sst|gst|ppn|poin|spen[dt]|pengeluaran|pemasukan/i;
-const FIN_SHOT_TILL = /\b(sub\s*-?\s*total|tax|sst|gst|ppn|pb1|service|rounding|pembulatan|change|kembali(an)?|cash|tunai|tendered|delivery fee|ongkir|qty)\b/i;
+const FIN_SHOT_TILL = /\b(sub\s*-?\s*total|tax|sst|gst|ppn|pb1|service|rounding|pembulatan|change|kembali(an)?|cash|tunai|tendered|delivery fee|shipping fee|ongkir|qty|approved|visa|thank you|terima kasih|litre|inv|invoice|kasir|cashier|receipt|resit|struk)\b/i;
+const FIN_SHOT_LESS = /disc|diskon|diskaun|promo|voucher|shipping|ongkir|rounding|pembulatan|saving|hemat|coin/i;
 const FIN_SHOT_DONE = /^(payment|transaction|transfer|transaksi|pembayaran)?\s*(is\s*)?(successful|success|completed?|approved|berhasil|sukses|berjaya)!?$/i;
-const FIN_SHOT_TO = /^(paid to|pay to|to|merchant|merchant name|recipient|recipient name|transfer to|kepada|penerima|nama penerima|ke|toko)\s*:?$/i;
+const FIN_SHOT_TO = /^(paid to|pay to|to|merchant|merchant name|nama merchant|recipient|recipient name|transfer to|bayar ke|dibayar ke|dibayar kepada|kepada|penerima|nama penerima|tujuan|ke|toko)\s*:?$/i;
+// what a list says a payment is, not who it went to: passed over when the row has another line
+const FIN_SHOT_KIND = /^((qr|fpx|jompay|duitnow|duitnow qr|online|card|internet|debit)\s+)?(payment|sale debit|spent|received|added|refund|purchase|debit card|online banking|bank transfer)$|^(pembayaran|bayar)(\s+(qr|qris|debit|kredit|internet|tagihan|online))?$|^transfer( (masuk|keluar|in|out))?$|^(trsf|trf|tarikan|kartu|setoran|switching|byr|biaya)\b.*$|^(duitnow|jompay|fpx|qris)( qr| cr| dr)?$|^(ibk\s+)?fund (tfr|transfer)\b.*$|^payment via\b.*$|^cash withdrawal$|^(\d+ items?\b.*)?\b(order\s+)?total\b.*$|^buy again$/i;
+const FIN_SHOT_BAR = /^(help|(e-?)?receipt|back|done|share|(order |transaction )?details?|invoice|history|activity|close|edit|(order|payment)( is)? (completed|successful|delivered))$/i;
 const FIN_SHOT_CUR = { rm: "MYR", rp: "IDR", $: "USD", us$: "USD", s$: "SGD" };
 const FIN_SHOT_MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, mei: 4, jun: 5, jul: 6, aug: 7, agu: 7, ags: 7, sep: 8, oct: 9, okt: 9, nov: 10, dec: 11, des: 11 };
+const HL_WD_FULL = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, minggu: 0, senin: 1, selasa: 2, rabu: 3, kamis: 4, jumat: 5, sabtu: 6 };
 const finShotMon = (w) => HL_MON[w.toLowerCase()] ?? FIN_SHOT_MON[w.toLowerCase()];
 // a figure as a bank writes it: two kinds of mark, the last is the decimal one (1,250,000.00 · 1.250.000,00); one mark
 // is a decimal unless three digits follow it (29.00 · 2.60, but 25.000 and 25,000 are thousands; 500.000.00, its comma misread). A letter the reading
@@ -4051,10 +4059,12 @@ const finShotNum = (raw) => {
 // "09 Nov 2026" · "9 Nov" · "Nov 9, 2026" · "09/11/2026" · "2026-11-09" · "Yesterday", with a weekday or a time or without, as a
 // day's key; a date with no year is this year's, or last year's when that is still to come
 const finShotDay = (text, now) => {
-  const t = String(text).replace(/\b\d{1,2}:\d{2}(:\d{2})?\s*([ap]\.?m\b\.?)?|\b\d{1,2}\.\d{2}\s*[ap]m\b|\b(wib|wita|wit|myt)\b|\bat\b|[•·|]/gi, " ")
+  const t = String(text).replace(/(?<=\d{4}\D{1,4}|[a-z]\W{1,3})\d{1,2}\.\d{2}\s*$/i, " ").replace(/\b\d{1,2}:\d{2}(:\d{2})?\s*([ap]\.?m\b\.?)?|\b\d{1,2}\.\d{2}\s*[ap]m\b|\b(wib|wita|wit|myt)\b|\bat\b|[•·|]/gi, " ")
     .replace(/\b(mon|tues?|wed|thu(rs?)?|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday|senin|selasa|rabu|kamis|jumat|sabtu|minggu)\b/gi, " ")
     .replace(/\s+/g, " ").replace(/^[\s,.-]+|[\s,.-]+$/g, "");
-  const back = /^(today|hari ini)$/i.test(t) ? 0 : /^(yesterday|kemarin|semalam)$/i.test(t) ? 1 : -1;
+  // (a weekday alone is the last one gone by, as apps write a payment of the past week)
+  const wd = t ? undefined : HL_WD_FULL[String(text).trim().toLowerCase()];
+  const back = wd !== undefined ? (now.getDay() - wd + 7) % 7 || 7 : /^(today|hari ini|\d+ (hours?|hrs?|minutes?|mins?|jam|menit) (ago|yang lalu|lalu))$/i.test(t) ? 0 : /^(yesterday|kemarin|semalam)$/i.test(t) ? 1 : -1;
   if (back >= 0) { const q = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back); return keyOf(q.getFullYear(), q.getMonth(), q.getDate()); }
   let m, d, mo, y;
   if ((m = /^(\d{1,2})[\s.-]*([A-Za-z]{3,9})[\s.,-]*(\d{4}|\d{2})?$/.exec(t)) && finShotMon(m[2]) !== undefined) { d = +m[1]; mo = finShotMon(m[2]); y = m[3]; }
@@ -4067,10 +4077,32 @@ const finShotDay = (text, now) => {
   if (!y && dt - now > 2 * 864e5) dt.setFullYear(dt.getFullYear() - 1);
   return keyOf(dt.getFullYear(), dt.getMonth(), dt.getDate());
 };
-// the shop out of a payment's words: the bank's own words and the card's number go, capitals are calmed (KK Mart BS3)
-const finShotWho = (text) => String(text).replace(/^\d{1,2}[/-]\d{1,2}([/-]\d{2,4})?\s+/, "").replace(/^(DB|KR|CR|DR)\s+/i, "").replace(/\b(INTERCHANGE|TRN|TRX|MASTERCARD|VISA|DBT|DEBIT|DEBET|KARTU)\b/gi, " ")
-  .replace(/\b\d{4}[\s*xX•·-]{2,}\d{2,4}\b|\b\d{8,}\b(\/\w{1,3})?/g, " ").replace(/^[\s\-−–:•·]+|[\s\-−–:•·]+$/g, "").replace(/\s{2,}/g, " ").trim().slice(0, 60).split(" ").filter(Boolean)
-  .map((w) => (/\d/.test(w) || w.length <= 2 ? w.toUpperCase() : w.split("-").map((q) => q.charAt(0).toUpperCase() + q.slice(1).toLowerCase()).join("-"))).join(" ");
+// a date anywhere in a line ("Payment • 31/12/2026 20:47", "31 Dec 2026 • DEBIT CARD", "31/12 KARTU DEBIT"), and the line without it
+const FIN_SHOT_DATED = /(?<![\d./-])(\d{1,2}[/-]\d{1,2}[/-](?:\d{4}|\d{2})|20\d{2}-\d{1,2}-\d{1,2}|\d{1,2}\s?[A-Za-z]{3,9}\s?,?\s?20\d{2}|[A-Za-z]{3,9}\s\d{1,2},?\s20\d{2})(?![\d/-])|^(\d{1,2}\/\d{1,2})(?=\s|$)|^(today|yesterday|hari ini|kemarin)(?=\W)/i;
+const finShotDayIn = (text, now) => { const t = String(text), all = finShotDay(t, now), bits = t.split(/\s*[•·|]\s*/), bit = all || bits.length < 2 ? -1 : bits.findIndex((q) => finShotDay(q, now));
+  if (bit >= 0) return { day: finShotDay(bits[bit], now), rest: bits.filter((q, i) => i !== bit).join(" · ") };      // ("Dec 30 • Card", no year)
+  const m = all ? null : FIN_SHOT_DATED.exec(t), day = all || (m && finShotDay(m[0], now)); return day ? { day, rest: all ? "" : `${t.slice(0, m.index)} ${t.slice(m.index + m[0].length)}`.replace(/\s+/g, " ").trim() } : null; };
+// how many letters apart two words are
+const finShotOff = (a, b) => {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const nx = [i]; for (let j = 1; j <= b.length; j++) nx[j] = Math.min(row[j] + 1, nx[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = nx; }
+  return row[b.length];
+};
+// the bank's words before a card payment's shop ("DB INTERCHANGE TRN MASTERCARD DBT KK MART"), also when the picture's edge cut
+// through them and they are misread ("UD INIERUNANGE IRN MASIERCAKD UDI"): { rest, cut }
+const finShotBank = (text) => {
+  const w = String(text).split(/\s+/), at = (q) => w.slice(0, 6).findIndex((x) => x.length >= 8 && finShotOff(x.toUpperCase(), q) <= 3), a = at("INTERCHANGE"), b = at("MASTERCARD");
+  return a >= 0 && b > a ? { rest: w.slice(b + (/^[A-Z]{3}$/.test(w[b + 1] || "") ? 2 : 1)).join(" "), cut: w[a].toUpperCase() !== "INTERCHANGE" || w[b].toUpperCase() !== "MASTERCARD" } : { rest: String(text), cut: false };
+};
+// the shop out of a payment's words: the bank's own words, the card's number and a branch's number go; a name all in capitals is
+// calmed (KK Mart BS2, 7-Eleven-Sunw), one written with small letters stays as it is
+const finShotCalm = (q) => (/^\d|\d$|&/.test(q) || q.length <= 2 || (q.length === 3 && !/[AEIOUY]/.test(q) && !/^(SDN|BHD|MRS)$/.test(q)) ? q : q.charAt(0) + q.slice(1).toLowerCase());
+const finShotWho = (text) => {
+  const t = finShotBank(text).rest.replace(/^\d{1,2}[/-]\d{1,2}([/-]\d{2,4})?\s+/, "").replace(/^(DB|KR|CR|DR)\s+/i, "").replace(/\b(INTERCHANGE|TRN|TRX|MASTERCARD|VISA|DBT|DEBIT|DEBET|KARTU)\b/g, " ")
+    .replace(/\b\d{4}[\s*xX•·-]{2,}\d{2,4}\b|\b\d{8,}\b(\s?\/(\s?\w{1,3}\b)?)?/g, " ").replace(/^\s*\d{3,5}-(?=[\dA-Z])/i, "").replace(/([A-Z])-\d{3,5}(?=\s*$)/i, "$1")
+    .replace(/^[\s\-−–:•·/]+|[\s\-−–:•·/]+$/g, "").replace(/\s{2,}/g, " ").trim().slice(0, 80);
+  return /[a-z]/.test(t) ? t : t.split(" ").map((w) => w.split("-").map(finShotCalm).join("-")).join(" ");
+};
 // a figure with no currency is the app's (null), unless it is written as only rupiah are (25.000 · 1.250.000,00)
 const finShotRp = (f) => (/^\d{1,3}(\.\d{3})+([.,]\d{2})?$/.test(f) ? "IDR" : null);
 // an amount out of one line: { v, cur, sign, credit, pre (the words before it) }, or null
@@ -4078,73 +4110,181 @@ const finShotAmt = (t) => {
   let m = FIN_SHOT_AMT.exec(t), q = m && { pre: m[1], sign: m[2] || m[4], f: m[5], c: m[3], mark: m[6] };
   if (!q && (m = FIN_SHOT_AMT2.exec(t))) q = { pre: m[1], sign: m[2], f: m[3], c: m[4], mark: m[5] };
   if (!q && (m = FIN_SHOT_AMT3.exec(t)) && (m[2] || m[4])) q = { pre: m[1], sign: m[2], f: m[3], c: "", mark: m[4] };
+  if (q && /^[-−–+]$/.test(q.mark || "")) { q.sign = q.sign || q.mark; q.mark = ""; }      // ("189.00-", Maybank's way)
+  // (nothing paid, a cancelled ride's RM0.00, is still a row of the list: kept to part the rows, dropped at the end)
   const v = q ? finShotNum(q.f) : 0, c = q ? q.c.toLowerCase() : "";
-  return v > 0 ? { v, cur: c ? FIN_SHOT_CUR[c] || c.toUpperCase() : finShotRp(q.f), sign: q.sign, credit: q.sign === "+" || /^cr$/i.test(q.mark || ""), pre: q.pre.trim() } : null;
+  return q ? { v, cur: c ? FIN_SHOT_CUR[c] || c.toUpperCase() : finShotRp(q.f), sign: q.sign, credit: q.sign === "+" || /^cr$/i.test(q.mark || ""), pre: q.pre.trim() } : null;
 };
-// lines: what the Mac's reading gives ({ t, x, y, w, h }, as shares of the picture). → [{ amount, cur, day, pend, who, credit }], top to bottom
+/* lines: what the Mac's reading gives ({ t, x, y, w, h }, as shares of the picture). → [{ amount, cur, day, pend, who, credit,
+   moved (to a wallet), guess (its day) }], top to bottom. Three kinds of picture: one payment (a receipt, an order, the screen
+   after paying: finShotOne); a list with the amounts at the right, split into rows at the widest gap between two amounts
+   (finShotRows); and a list with each amount under its words (the bank's, finShotStack) */
 const finReadShot = (lines, now = new Date()) => {
-  const ls = (lines || []).map((o) => ({ ...o, t: String(o.t || "").replace(/[\s>›]+$/, "").trim() })).filter((o) => o.t).sort((a, b) => a.y - b.y);
-  const midOf = (o) => o.y + o.h / 2, level = (o, p, k = 0.6) => Math.abs(midOf(o) - midOf(p)) < Math.max(o.h, p.h) * k, words2 = (o) => /[a-z]{2}/i.test(o.t);
-  let amts = ls.map((o) => ({ o, ...finShotAmt(o.t) })).filter((a) => a.v);
-  // a receipt: the figure beside (in, or just under) its last "Total", "Grand total" first
-  const tot = ls.filter((o) => FIN_SHOT_TOTAL.test(o.t) && !FIN_SHOT_TOTAL_NOT.test(o.t)), dates = ls.filter((o) => finShotDay(o.t, now));
+  const ls = (lines || []).map((o) => ({ ...o, link: /[>›]\s*$/.test(o.t || ""), t: hlLatin(o.t).replace(/[\s>›]+$/, "").trim() })).filter((o) => o.t).sort((a, b) => a.y - b.y);
+  const mid = (o) => o.y + o.h / 2, level = (o, p, k = 0.6) => Math.abs(mid(o) - mid(p)) < Math.max(o.h, p.h) * k, words = (o) => /[a-z]{2}/i.test(o.t);
+  let amts = ls.map((o) => ({ o, ...finShotAmt(o.t) })).filter((a) => a.v >= 0);
+  const one = finShotOne(ls, amts.filter((a) => a.v), now, { mid, level, words });
+  if (one) return one;
+  if (!amts.length) {
+    // no currency and no sign anywhere: two figures or more ending at the same place on the right, words at their left
+    const bare = ls.filter((o) => /^\d[\d.,]*[.,]\d{2,3}$/.test(o.t) && !finShotDay(o.t, now) && ls.some((q) => q.x + q.w < o.x && level(q, o, 1.2) && words(q)));
+    amts = bare.filter((o) => o.x + o.w > 0.6 && bare.some((q) => q !== o && Math.abs(q.x + q.w - o.x - o.w) < 0.02)).map((o) => ({ o, v: finShotNum(o.t), cur: finShotRp(o.t), sign: "", credit: false, pre: "" })).filter((a) => a.v > 0);
+  }
+  // DB or CR on a line of its own under the figure (m-BCA)
+  for (const a of amts) { const m = ls.find((o) => /^(DB|CR|DR)$/i.test(o.t) && o.y > a.o.y && o.y - a.o.y < a.o.h * 2 && o.x < a.o.x + a.o.w && o.x + o.w > a.o.x); if (m && !a.sign) { a.credit = /cr/i.test(m.t); a.mark = true; } }
+  // not payments: a balance under or beside each one, the same payment in another currency right under it, and, where most
+  // have a sign, a figure with none (the balance over the list)
+  amts = amts.filter((a) => a.sign || !/^(bal|balance|baki|saldo)\b/i.test(a.pre));
+  amts = amts.filter((a, i) => { const p = amts[i - 1]; return !(p && a.cur && p.cur && a.cur !== p.cur && Math.abs(a.o.x + a.o.w - p.o.x - p.o.w) < 0.03 && a.o.y - p.o.y - p.o.h < a.o.h * 0.6); });
+  // (the payments' figures end at one place on the right: one over them that doesn't is the account's)
+  const right = (a) => a.o.x + a.o.w, line = amts.map(right).sort((p, q) => p - q)[amts.length >> 1], inLine = amts.filter((a) => Math.abs(right(a) - line) < 0.04);
+  if (line > 0.8 && inLine.length >= 2) { const y = inLine[0].o.y; amts = amts.filter((a) => inLine.includes(a) || a.o.y > y); }
+  // several orders on a page: each one's total is the payment, not its things' prices
+  const orders = amts.filter((a) => /\b(order total|total pesanan|total belanja)\b/i.test([a.pre, ...ls.filter((o) => o.x + o.w < a.o.x && level(o, a.o)).map((o) => o.t)].join(" ")));
+  if (orders.length >= 2) amts = orders;
+  // a card's statement: figures with no sign are spending, the few with a minus are paid back
+  const less = amts.filter((a) => /^[-−–]$/.test(a.sign)).length;
+  if (less && amts.length >= 4 && less <= amts.length * 0.3 && !amts.some((a) => a.sign === "+")) for (const a of amts) if (a.sign) a.credit = true;
+  const signed = amts.filter((a) => a.sign).length;
+  if (signed >= 2 && signed >= amts.length * 0.6) amts = amts.filter((a) => a.sign);
+  const bal = ls.find((o) => /^((running|closing)\s+)?(balance|baki|saldo)\b(\s*\(.*\))?$/i.test(o.t));
+  if (bal && amts.filter((a) => amts.some((b) => b !== a && level(a.o, b.o))).length >= 4) amts = amts.filter((a) => a.o.y < bal.y || a.o.x > bal.x + bal.w || a.o.x + a.o.w < bal.x);
+  if (!amts.length) return [];
+  const isAmt = new Set(amts.map((a) => a.o)), month = (t) => { const m = /^([A-Za-z]{3,9})(\s+20\d{2})?$/.exec(t); return !!m && finShotMon(m[1]) !== undefined; };
+  const plain = (o) => !isAmt.has(o) && words(o) && !/^(pend(ing)?|DB|CR|DR)$/i.test(o.t) && !month(o.t) && !finShotDay(o.t, now) && !FIN_SHOT_DONE.test(o.t) && !finShotAmt(o.t);
+  const dates = ls.filter((o) => !isAmt.has(o) && finShotDay(o.t, now));
+  // a date on a line of its own: a heading over its payments, or each payment's own under its shop (Grab). Own, when nearly
+  // every payment has one after it that stands nearer to it than to the next; and no date stands over the first one, unless
+  // they say a time (a heading never does; that one is the end of a payment scrolled off the top)
+  const under = amts.map((a, i) => dates.find((d) => mid(d) > mid(a.o) + a.o.h * 0.3 && (!amts[i + 1] ? mid(d) < mid(a.o) + a.o.h * 6 : mid(d) < mid(amts[i + 1].o) - a.o.h * 0.5)));
+  const pairs = amts.slice(0, -1).map((a, i) => under[i] && (mid(under[i]) - mid(a.o)) / (mid(amts[i + 1].o) - mid(under[i]))).filter(Boolean);
+  const timed = dates.filter((d) => /\d[:.]\d{2}\s*([ap]m)?\s*$/i.test(d.t)).length > dates.length / 2, above = dates.some((d) => mid(d) < mid(amts[0].o) - amts[0].o.h * 0.5);
+  const own = amts.filter((a) => ls.some((o) => o.x < a.o.x && level(o, a.o) && finShotDayIn(o.t, now))).length >= amts.length * 0.6 || under.filter(Boolean).length >= Math.max(1, (amts.length - 1) * 0.8) && (pairs.length ? pairs.filter((r) => r < 0.9).length > pairs.length / 2 : mid(under.find(Boolean)) - mid(amts[0].o) < amts[0].o.h * 3) && (!above || timed);
+  const k = { ls, amts, now, mid, level, plain, dates, own };
+  const out = (amts.filter((a) => a.o.x + a.o.w > 0.8 || ls.some((o) => plain(o) && o.x + o.w < a.o.x && Math.abs(mid(o) - mid(a.o)) < a.o.h * 1.5)).length > amts.length / 2 ? finShotRows(k) : finShotStack(k)).filter(Boolean);
+  // figures with no currency are in the one the page names ("Amount (RM)"); on an Indonesian bank's page, rupiah
+  const named = new Set(ls.flatMap((o) => [...o.t.matchAll(/\b(RM|MYR|Rp|IDR)(?![A-Za-z])/g)].map((m) => FIN_SHOT_CUR[m[1].toLowerCase()] || m[1])));
+  if (named.size === 1) for (const r of out) r.cur = r.cur || [...named][0];
+  if (ls.some((o) => /\b(BCA|BRI|BNI|mandiri|mutasi|rekening|TRSF|tarikan)\b/i.test(o.t))) for (const r of out) r.cur = r.cur || "IDR";
+  // the first payment of a list, cut through by the picture's top or a heading over it: its name is the one it is two letters
+  // off in the same list, and its day, when it can't be read (or comes out older than the next in a list newest first), the next one's: a guess
+  const [f, g] = out;
+  if (f && g && g.day && !f.pend) {
+    const like = f.cut && out.slice(1).find((r) => r.who.length >= 8 && r.who !== f.who && finShotOff(r.who, f.who) <= 2);
+    if (like) f.who = like.who;
+    if (!own && (f.cut || (out[out.length - 1].day && g.day > out[out.length - 1].day)) && (!f.day || f.day < g.day)) { f.day = g.day; f.guess = true; }
+  }
+  for (const r of out) delete r.cut;
+  return out;
+};
+// a payment as it is handed on, from its amount, its words and its day; null when it is none
+const finShotItem = (a, text, day, pend, all = text) => {
+  if (!a.v) return null;
+  const up = (FIN_SHOT_TOPUP.test(all) && !FIN_SHOT_TOPUP_NOT.test(all)) || FIN_SHOT_WALLET.test(finShotWho(text));
+  // (in a wallet's own list a top-up has a plus or no sign: not a payment)
+  if (!a.sign && !a.mark && (FIN_SHOT_NOT.test(text) || /^(wallet\s+)?(top[\s-]?up|reload)(\s+(from|to|dari|ke)\b.*)?$/i.test(text.trim()))) return null;
+  return { amount: a.v, cur: a.cur, day: pend ? null : day || null, pend, who: finShotWho(text), ...(up ? { moved: true } : {}), ...(finShotBank(text).cut ? { cut: true } : {}),
+           credit: a.credit || (!/^[-−–]$/.test(a.sign) && /^(KR|CR|CREDIT|KREDIT)\b|\b(refund|cashback|reversal|pengembalian)\b/i.test(text)) };
+};
+// a name too long for its line goes on right under it, as tall, from the same place, in letters as wide, its first
+// word one that had no room above (a place or a note under a shop is smaller, or would have fitted)
+const finShotMore = (o, ls, plain) => {
+  const cw = o.w / (o.full || o.t).length, end = Math.max(...ls.filter((q) => plain(q) && Math.abs(q.x - o.x) < 0.015).map((q) => q.x + q.w), 0);
+  let t = "", at = o;
+  for (const q of ls) {
+    const gap = q.y - at.y - at.h;
+    if (q !== o && q.y > at.y && Math.abs(q.x - o.x) < 0.015 && gap > -0.5 * at.h && gap < 0.2 * at.h && q.h > 0.8 * at.h && q.w / q.t.length > 0.88 * cw && at.x + at.w + (q.t.split(" ")[0].length + 1) * cw > end && plain(q) && !/[·•]|\d[:.]\d{2}/.test(q.t) && !FIN_SHOT_KIND.test(q.t)) { t += ` ${q.t}`; at = q; }
+  }
+  return t;
+};
+// amounts at the right: the lines at their left are shared out between them, two amounts parted where the gap between their
+// lines is widest; above the first and below the last, as far as the others reach. In a row: the first line that says who,
+// and the day in any of them; else the day is the heading's over it
+const finShotRows = ({ ls, amts, now, mid, level, plain, dates, own }) => {
+  const edge = [...amts.map((a) => (a.pre ? 1 : a.o.x))].sort((p, q) => p - q)[Math.floor(amts.length / 2)], heads = own ? [] : dates, isAmt = new Set(amts.map((a) => a.o));
+  const left = [...ls.filter((o) => !isAmt.has(o) && !heads.includes(o) && o.x < Math.min(edge, 0.7) && (plain(o) || finShotDayIn(o.t, now) || /^pend(ing)?$/i.test(o.t) || (o.x < 0.3 && /^\d{1,2}$/.test(o.t)) || finShotMon(o.t) !== undefined || /^20\d{2}$/.test(o.t))),
+                ...amts.filter((a) => /[a-z]{2}/i.test(a.pre)).map((a) => ({ ...a.o, t: a.pre, full: a.o.t, of: a }))].sort((p, q) => p.y - q.y);
+  const rows = amts.map(() => []), cuts = amts.slice(1).map((b, i) => {
+    const a = amts[i], on = left.filter((o) => mid(o) > mid(a.o) - a.o.h * 2.2 && mid(o) < mid(b.o) + b.o.h * 0.6 && !(o.of === a));
+    let at = (mid(a.o) + mid(b.o)) / 2, wide = -1, end = null;
+    for (const o of on) {
+      // (a heading between them parts them too)
+      if (end !== null && (o.y + o.h / 2 > mid(a.o) - a.o.h * 0.2)) { const gap = o.y - end, c = (o.y + end) / 2; if (gap > wide && c > mid(a.o) - a.o.h * 0.2) { wide = gap; at = c; } }
+      end = Math.max(end ?? 0, o.y + o.h);
+    }
+    const shop = on.filter((o) => o.link && !o.of && mid(o) > mid(a.o)).pop();      // (an order starts at its shop, "Rumah Dapur Official ›")
+    if (shop) return shop.y;
+    const hd = heads.filter((d) => mid(d) > mid(a.o) && mid(d) < mid(b.o)).pop();
+    return hd ? mid(hd) : at;
+  });
+  const md = (l) => [...l].sort((p, q) => p - q)[l.length >> 1];
+  const reach = (i, up) => { const t = left.filter((o) => mid(o) > (i ? cuts[i - 1] : 2) && mid(o) < (i < cuts.length ? cuts[i] : 9)); return t.length ? (up ? mid(amts[i].o) - Math.min(...t.map((o) => o.y)) : Math.max(...t.map((o) => o.y + o.h)) - mid(amts[i].o)) : 0; };
+  const reachDown = (i) => { const t = left.filter((o) => mid(o) > mid(amts[i].o) && mid(o) < cuts[i]); return t.length ? Math.max(...t.map((o) => o.y + o.h)) - mid(amts[i].o) : 0; };
+  const h0 = amts[0].o.h, hi = amts.length > 1 ? md(amts.slice(1).map((a, i) => { const t = left.filter((o) => mid(o) > cuts[i] && mid(o) < mid(a.o) + a.o.h * 0.6); return t.length ? mid(a.o) - t[0].y : 0; })) : h0 * 1.8;
+  const lo = amts.length > 1 ? md(amts.slice(0, -1).map((a, i) => reachDown(i))) : h0 * 2.2;
+  for (const o of left) {
+    const i = o.of ? amts.indexOf(o.of) : cuts.filter((c) => mid(o) > c).length, a = amts[i];
+    if (!o.of && i === 0 && o.y < mid(a.o) - hi - a.o.h * 0.5) continue;
+    if (!o.of && i === amts.length - 1 && o.y + o.h > mid(a.o) + lo + a.o.h * 0.5) continue;
+    rows[i].push(o);
+  }
+  let last = null;
+  const days = rows.map((r) => {
+    const d = r.map((o) => finShotDayIn(o.t, now)).find(Boolean);
+    return d ? d.day : finShotDay(r.filter((o) => o.x < 0.3 && (/^\d{1,2}$|^20\d{2}$/.test(o.t) || finShotMon(o.t) !== undefined)).map((o) => o.t).join(" "), now);
+  }), most = days.filter(Boolean).length >= days.length * 0.6;
+  return amts.map((a, i) => {
+    const r = rows[i], x1 = Math.max(...r.filter(plain).map((o) => o.x), 0);
+    // (a round picture's letters, "KS", stand left of the words; a line's date is not its name)
+    const said = r.filter((o) => o.of || plain(o)).filter((o) => !(/^\W*[A-Z]{1,2}\W*$/.test(o.t) && o.x < x1 - 0.03)).map((o) => { const d = finShotDayIn(o.t, now); return { o, t: (d ? d.rest : o.t).replace(/^[\s•·|,:-]+|[\s•·|,:-]+$/g, "").replace(/\s*\d{1,2}[:.]\d{2}\s*([ap]m)?$/i, ""), d: !!d }; }).filter((q) => /[a-z]{2}/i.test(q.t));
+    const tall = Math.max(...said.map((q) => q.o.h)), name = said.find((q) => q.o.link && !q.o.of) || said.find((q) => !FIN_SHOT_KIND.test(q.t) && q.o.h > tall * 0.55) || said[0], over = !said.length && ls.filter((o) => plain(o) && o.y < a.o.y && a.o.y - o.y - o.h < a.o.h * 1.5 && o.x < a.o.x + a.o.w && o.x + o.w > a.o.x).pop();
+    if (!a.sign && over && FIN_SHOT_NOT.test(over.t)) return null;
+    const text = name ? name.t + (name.d ? "" : finShotMore(name.o, r, plain)) : "", pend = r.some((o) => /\bpend(ing)?\b/i.test(o.t)), head = heads.filter((d) => mid(d) < mid(a.o)).pop();
+    const day = days[i] || (most ? last : head ? finShotDay(head.t, now) : null), item = finShotItem(a, text, day, pend, said.map((q) => q.t).join(" "));
+    if (days[i]) last = days[i];
+    // (the others say their day in their rows, this one's wasn't read: the one's before it, a guess)
+    if (item && item.day && !days[i] && most) item.guess = true;
+    return item;
+  });
+};
+// each amount under its words, the date in a column at their left (his bank's list)
+const finShotStack = ({ ls, amts, now, mid, level, plain, dates, own }) => amts.map((a, i) => {
+  const prev = amts[i - 1], top = Math.max(prev ? prev.o.y + prev.o.h * 0.5 : 0, a.o.y - a.o.h * 5.5);
+  const over = ls.filter((o) => plain(o) && o.y >= top && o.y < a.o.y - a.o.h * 0.3 && o.x >= a.o.x - 0.03);
+  const y0 = (over.length ? over[0].y : a.o.y - a.o.h) - a.o.h * 0.3, y1 = a.o.y + a.o.h * 1.3;
+  const side = ls.filter((o) => o.x + o.w < a.o.x && mid(o) >= y0 && mid(o) <= y1), by = side.map((o) => o.t).join(" ");
+  const beside = ls.filter((o) => plain(o) && o.x + o.w < a.o.x && Math.abs(mid(o) - mid(a.o)) < a.o.h * 0.6).sort((p, q) => p.x - q.x);
+  const text = /[a-z]{2}/i.test(a.pre) ? a.pre + finShotMore(a.o, ls, plain) : (beside.length ? beside : over).map((o) => o.t).join(" ");
+  const near = dates.filter((d) => mid(d) > mid(a.o) && (!amts[i + 1] || mid(d) < mid(amts[i + 1].o)))[0], head = dates.filter((o) => o.y < a.o.y).pop();
+  const day = own ? near && finShotDay(near.t, now) : finShotDay(by, now) || (finShotDayIn(text, now) || {}).day || (head ? finShotDay(head.t, now) : null);
+  return finShotItem(a, text, day, /\bpend(ing)?\b/i.test(by));
+});
+// one payment alone: a receipt or an order (its last Total, "Grand total" first), or the screen after paying. null when it is a list
+const finShotOne = (ls, amts, now, { mid, level, words }) => {
+  const tot = ls.filter((o) => FIN_SHOT_TOTAL.test(o.t) && !FIN_SHOT_TOTAL_NOT.test(o.t)), done = ls.filter((o) => FIN_SHOT_DONE.test(o.t)), to = ls.find((o) => FIN_SHOT_TO.test(o.t));
+  const label = (a) => [a.pre, ...ls.filter((o) => o.x + o.w < a.o.x && level(o, a.o)).map((o) => o.t)].join(" ");
+  const list = amts.filter((a) => a.sign && !FIN_SHOT_LESS.test(label(a))).length >= 2 || ls.filter((o) => /\b(order total|total pesanan|total belanja)\b/i.test(o.t)).length >= 2;
   const figure = (line) => {
     const row = [line, ...ls.filter((o) => o !== line && o.x > line.x && level(o, line))].sort((a, b) => b.x - a.x);
     const under = ls.filter((o) => o.y > line.y + line.h * 0.5 && o.y < line.y + line.h * 2.5 && o.x < line.x + line.w && o.x + o.w > line.x);
     for (const o of [...row, ...under]) {
-      const a = finShotAmt(o.t), m = a ? null : /(\d[\d.,]*)\D*$/.exec(o.t), v = a ? a.v : m ? finShotNum(m[1]) : 0;
-      if (v > 0) return { v, cur: a ? a.cur : null };
+      const a = finShotAmt(o.t), m = a ? null : /(\d[\d.,]*)\D*$/.exec(o.t), v = a ? a.v : m ? finShotNum(m[1]) : 0, c = /\b(RM|MYR|Rp|IDR)\b/i.exec(line.t);
+      if (v > 0) return { v, cur: a ? a.cur : c ? FIN_SHOT_CUR[c[1].toLowerCase()] || c[1].toUpperCase() : finShotRp(m[1]) };
     }
     return null;
   };
-  const receipt = () => {
-    for (const o of [...tot.filter((q) => /grand/i.test(q.t)).reverse(), ...tot.slice().reverse()]) {
-      const f = figure(o), shop = f && ls.find((q) => q.y < Math.min(0.3, o.y) && (q.t.match(/[a-z]/gi) || []).length >= 3 && !finShotAmt(q.t) && !finShotDay(q.t, now) && !/receipt|invoice|struk|resit|order|welcome|selamat|\btel\b|\d{4,}/i.test(q.t));
-      if (f) return [{ amount: f.v, cur: f.cur, day: dates.length ? finShotDay(dates[0].t, now) : null, pend: false, who: shop ? finShotWho(shop.t) : "", credit: false }];
-    }
-    return [];
-  };
-  if (tot.length && ls.some((o) => FIN_SHOT_TILL.test(o.t)) && amts.filter((a) => a.sign).length < 2) { const r = receipt(); if (r.length) return r; }
-  if (!amts.length) {
-    const r = receipt();
-    if (r.length) return r;
-    // no currency and no sign anywhere: two figures or more ending at the same place on the right, words at their left
-    const bare = ls.filter((o) => /^\d[\d.,]*[.,]\d{2,3}$/.test(o.t) && !finShotDay(o.t, now) && ls.some((q) => q.x + q.w < o.x && level(q, o, 1.2) && words2(q)));
-    amts = bare.filter((o) => o.x + o.w > 0.6 && bare.some((q) => q !== o && Math.abs(q.x + q.w - o.x - o.w) < 0.02)).map((o) => ({ o, v: finShotNum(o.t), cur: finShotRp(o.t), sign: "", credit: false, pre: "" })).filter((a) => a.v > 0);
-  }
-  // a running balance beside each payment ("12.50  1,250.00" under "Balance"): the figure under that heading is not a payment
-  const bal = ls.find((o) => /^((running|closing)\s+)?(balance|baki|saldo)\b(\s*\(.*\))?$/i.test(o.t));
-  if (bal && amts.filter((a) => amts.some((b) => b !== a && level(a.o, b.o))).length >= 4) amts = amts.filter((a) => a.o.y < bal.y || a.o.x > bal.x + bal.w || a.o.x + a.o.w < bal.x);
-  const isAmt = new Set(amts.map((a) => a.o)), plain = (o) => !isAmt.has(o) && words2(o) && !/^pend(ing)?$/i.test(o.t) && finShotMon(o.t) === undefined && !finShotDay(o.t, now) && !FIN_SHOT_DONE.test(o.t);
-  // a date on a line of its own: a heading over its payments, or, when nothing stands over the first payment and each has one
-  // close under its shop, that payment's own
-  const under = amts.map((a, i) => dates.find((d) => d.y > a.o.y - a.o.h * 0.5 && d.y < a.o.y + a.o.h * 2.2 && !(amts[i + 1] && midOf(d) > midOf(amts[i + 1].o) - a.o.h)));
-  const own = amts.length > 0 && !dates.some((d) => d.y + d.h <= amts[0].o.y + amts[0].o.h * 0.3) && under.filter(Boolean).length >= amts.length * 0.8;
-  const out = amts.map((a, i) => {
-    const prev = amts[i - 1], top = Math.max(prev ? prev.o.y + prev.o.h * 0.5 : 0, a.o.y - a.o.h * 5.5);
-    const words = ls.filter((o) => plain(o) && o.y >= top && o.y < a.o.y - a.o.h * 0.3 && o.x >= a.o.x - 0.03);
-    const y0 = (words.length ? words[0].y : a.o.y - a.o.h) - a.o.h * 0.3, y1 = a.o.y + a.o.h * 1.3;
-    const left = ls.filter((o) => o.x + o.w < a.o.x && midOf(o) >= y0 && midOf(o) <= y1), side = left.map((o) => o.t).join(" ");
-    // words on the amount's own line, left of it or in it, are the shop; else what stands over the amount; else the first of
-    // the lines at its left (a shop over its date, the amount at the middle of the two)
-    const beside = ls.filter((o) => plain(o) && o.x + o.w < a.o.x && Math.abs(midOf(o) - midOf(a.o)) < a.o.h * 0.6)
-      .filter((o, k, l) => level(o, l[0])).sort((p, q) => p.x - q.x);      // (a small second line under the shop, "DuitNow QR · 14:02", is not its name)
-    const loose = ls.filter((o) => plain(o) && o.x + o.w < a.o.x && Math.abs(midOf(o) - midOf(a.o)) < a.o.h * 1.8).slice(0, 1);
-    const text = a.pre && /[a-z]{2}/i.test(a.pre) ? a.pre : (beside.length ? beside : words.length ? words : loose).map((o) => o.t).join(" "), pend = /\bpend(ing)?\b/i.test(side);
-    const over = ls.filter((o) => plain(o) && o.y < a.o.y && a.o.y - o.y - o.h < a.o.h * 1.5 && o.x < a.o.x + a.o.w && o.x + o.w > a.o.x).pop();
-    if (FIN_SHOT_TOPUP.test(text) || (!a.sign && (FIN_SHOT_NOT.test(text) || (!text && over && FIN_SHOT_NOT.test(over.t))))) return null;
-    const head = dates.filter((o) => o.y < a.o.y).pop(), near = left.find((o) => midOf(o) < midOf(a.o) + a.o.h * 0.6 && finShotDay(o.t, now)), pre = /^\d{1,2}[/-]\d{1,2}([/-]\d{2,4})?(?=\s)/.exec(a.pre || text);
-    const day = own ? under[i] && finShotDay(under[i].t, now) : finShotDay(side, now) || (near && finShotDay(near.t, now))
-      || (pre && finShotDay(pre[0], now)) || (head ? finShotDay(head.t, now) : null);
-    return { amount: a.v, cur: a.cur, day: pend ? null : day || null, pend, who: finShotWho(text), credit: a.credit || (!/^[-−–]$/.test(a.sign) && /^(KR|CR|CREDIT|KREDIT)\b|\b(refund|cashback|reversal)\b/i.test(text)) };
-  }).filter(Boolean);
-  // one payment alone (the screen after paying): who it went to beside "Paid to", and the date anywhere on it
-  if (out.length === 1 && amts.length === 1) {
-    const to = ls.find((o) => FIN_SHOT_TO.test(o.t)), val = to && (ls.find((o) => o !== to && o.x > to.x && level(o, to) && words2(o)) || ls.find((o) => o.y > to.y + to.h * 0.5 && o.y < to.y + to.h * 2.5 && Math.abs(o.x - to.x) < 0.1 && words2(o)));
-    if (val) out[0].who = finShotWho(val.t);
-    if (!out[0].day && !out[0].pend) { const d = ls.map((o) => finShotDay(o.t, now)).find(Boolean); if (d) out[0].day = d; }
-  }
-  return out;
+  const till = ls.some((o) => FIN_SHOT_TILL.test(o.t)), after = done.length === 1 && done[0].y < 0.5 && amts.length <= 5;
+  if (list || !((tot.length && (till || !amts.length || after)) || (after && amts.length) || (amts.length === 1 && to))) return null;
+  let got = null, at = null;
+  for (const o of [...tot.filter((q) => /grand/i.test(q.t)).reverse(), ...tot.slice().reverse()]) if ((got = figure(o))) { at = o; break; }
+  if (!got && amts.length) { got = { v: amts[0].v, cur: amts[0].cur }; at = amts[0].o; }
+  if (!got) return null;
+  // who: beside or under "Paid to"; else a shop's name with an arrow after it (an order's); else the first words at the top
+  const val = to && (ls.find((o) => o !== to && o.x > to.x + to.w && level(o, to) && words(o)) || ls.find((o) => o.y > to.y + to.h * 0.5 && o.y < to.y + to.h * 2.5 && Math.abs(o.x - to.x) < 0.1 && words(o)));
+  const names = ls.filter((o) => o.y < Math.min(0.35, at.y) && (o.t.match(/[a-z]/gi) || []).length >= 3 && !finShotAmt(o.t) && !finShotDayIn(o.t, now) && !FIN_SHOT_BAR.test(o.t) && !FIN_SHOT_DONE.test(o.t) && !/receipt|invoice|struk|resit|\border (id|no)|welcome|selamat|thank|\btel\b|\d{4,}/i.test(o.t));
+  const shop = val || (tot.length ? names.find((o) => o.link) || names[0] : null);
+  const days = ls.map((o) => finShotDayIn(o.t, now)).filter(Boolean);
+  return [{ amount: got.v, cur: got.cur, day: days.length ? days[0].day : null, pend: false, who: shop ? finShotWho(shop.t) : "", credit: false }];
 };
 /* What was read, to check before it goes in (FinShotSheet; scan: { busy } · { err } · { found }). A row each: a tick, the
    amount (read off the picture, in the currency on show: a ringgit amount is the rupiah it is kept as, at the app's rate),
@@ -4159,9 +4299,9 @@ const FinShotRows = ({ found, money, have, today, onAdd, onCancel }) => {
     const known = r.cur === null || r.cur === "IDR" || r.cur === "MYR";
     const idr = r.cur === "MYR" || (r.cur === null && money.isMYR) ? Math.round(r.amount * MYR_RATE) : Math.round(r.amount);
     const amt = !known ? "" : !money.isMYR ? idr.toLocaleString("id-ID") : r.cur === "IDR" ? money.show(idr) : r.amount.toFixed(2);
-    const day = r.day || today, had = known && !r.credit && have(day, idr);
+    const day = r.day || today, had = known && !r.credit && have(day, idr), moved = !!r.moved;
     return { key: i, amt, desc: "", note: "", day, who: r.who, pend: r.pend, credit: r.credit, read: `${r.cur || money.cur} ${r.amount.toLocaleString("en-US", { minimumFractionDigits: r.cur === "IDR" ? 0 : 2 })}`,
-             on: known && !r.credit && !had, had, odd: !known };
+             on: known && !r.credit && !had && !moved, had, moved, guess: !!r.guess, odd: !known };
   }));
   const set = (i, q) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...q } : r)));
   const ok = (r) => r.on && !r.credit && money.toIDR(r.amt) > 0 && hlDayOk(r.day);
@@ -4187,7 +4327,7 @@ const FinShotRows = ({ found, money, have, today, onAdd, onCancel }) => {
         {rows.map((r, i) => (
           <div key={r.key} className={`fs-row${r.on ? "" : " off"}`} style={{ "--i": Math.min(i, 12) }}>
             <button className={`hl-scan-tick${r.on ? " on" : ""}`} disabled={r.credit} onClick={() => set(i, { on: !r.on })}
-                    aria-label={r.credit ? "Money back: not an expense" : r.on ? "Leave this one out" : "Put this one in"} title={r.had ? "Already logged on that day at this amount" : undefined}>
+                    aria-label={r.credit ? "Money back: not an expense" : r.on ? "Leave this one out" : "Put this one in"} title={r.had ? "Already logged on that day at this amount" : r.moved ? "Money put in your wallet, not spent yet: tick it to log it anyway" : undefined}>
               <svg viewBox="0 0 24 24"><path d="M6 12.5 L10.2 16.5 L18 8" /></svg>
             </button>
             {r.credit ? (
@@ -4198,11 +4338,11 @@ const FinShotRows = ({ found, money, have, today, onAdd, onCancel }) => {
                   <input className="jr-in" value={r.amt} inputMode={money.isMYR ? "decimal" : "numeric"} placeholder={r.odd ? r.read : "0"} aria-label={`Amount (${money.cur})`}
                          title={r.odd ? `Read as ${r.read}: type what it came to in ${money.cur}` : `Read as ${r.read}`}
                          onChange={(e) => set(i, { amt: sanitizeAmount(e.target.value, money.isMYR), on: true })} onKeyDown={enter(i)} /></span>
-                <input className="jr-in fs-desc" value={r.desc} maxLength={80} placeholder={r.who || "Description"} aria-label="Description" title={r.who ? `The picture says: ${r.who}` : undefined}
+                <input className="jr-in fs-desc" value={r.desc} maxLength={80} placeholder={r.moved ? `${r.who} · top-up, not spent` : r.who || "Description"} aria-label="Description" title={r.who ? `The picture says: ${r.who}` : undefined}
                        onChange={(e) => set(i, { desc: e.target.value })} onKeyDown={enter(i)} />
                 <input className="jr-in" value={r.note} maxLength={NOTE_MAX} placeholder="Details" aria-label="Details" onChange={(e) => set(i, { note: e.target.value })} onKeyDown={enter(i)} />
-                <input className={`jr-in fs-day${r.pend ? " pend" : ""}`} type="date" value={r.day} aria-label="Day" title={r.pend ? "Pending at the bank, so it has no date yet: today's until you change it" : undefined}
-                       onChange={(e) => set(i, { day: e.target.value, pend: false })} />
+                <input className={`jr-in fs-day${r.pend || r.guess ? " pend" : ""}`} type="date" value={r.day} aria-label="Day" title={r.pend ? "Pending at the bank, so it has no date yet: today's until you change it" : r.guess ? "Cut off in the picture: the day is a guess, from the payment under it" : undefined}
+                       onChange={(e) => set(i, { day: e.target.value, pend: false, guess: false })} />
               </>
             )}
           </div>
@@ -14181,17 +14321,27 @@ const hlGoalUsd = (g) => g.kind === "profit" && (g.side === "crypto" || g.side =
 const hlGoalNum = (g, v) => (hlGoalCash(g) ? `${v < 0 ? "-" : ""}${hlGoalUsd(g) ? "$" : "Rp"}${curBody(hlGoalUsd(g) ? "USDT" : "IDR", v)}` : hlFmt(v));
 // where a goal stands, in a word: 12 of 200 · 40%
 const hlGoalWord = (a) => (a.g.kind === "tick" ? "" : a.say || (a.g.kind === "kg" ? `${Math.round(a.frac * 100)}%` : `${hlGoalNum(a.g, a.v)} of ${hlGoalNum(a.g, a.of)}`));
-/* what the goals counted elsewhere read, off what each side has saved (read only; Health never writes there) */
+/* what the goals counted elsewhere read, off what each side has saved (read only; Health never writes there). In one go it
+   held the page for 16 to 22ms at every change of page (1 January 2027, `scnlag`): so a side at a time, each in an idle gap,
+   and nothing at all while what is saved is the same as last time (changing account loads the page again, so it is his) */
+const hlOxLast = { raw: [], ox: null };
 const hlOthers = async () => {
-  const read = async (key) => { try { const r = await store.get(key), v = r && r.value ? JSON.parse(r.value) : null; return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
+  const text = async (key) => { try { const r = await store.get(key); return (r && r.value) || ""; } catch (e) { return ""; } };
+  const keys = [...MARKET_ROW.map((w) => MARKETS[w].key), STORE_KEY], all = [];
+  for (const k of keys) all.push(await text(k));
+  all.push(await rawStore.get(FX_RATES_KEY).then((r) => r.value).catch(() => ""));
+  if (hlOxLast.ox && all.every((t, i) => t === hlOxLast.raw[i])) return hlOxLast.ox;
+  const read = async (i) => { await new Promise((go) => warmWhenIdle(go, { timeout: 300 })); try { const v = JSON.parse(all[i]); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
   const sides = {};
-  for (const w of MARKET_ROW) { const M = MARKETS[w], v = await read(M.key); sides[w] = hlTradeSums(migrateTrades(v.trades, M.dp), migrateDeps(v.deps, M.dp), w === "fx"); }
-  const v = await read(STORE_KEY), spending = migrateSpending(v.spending || {}), incomes = spreadIncomes(migrateIncomes(v.incomes || {})), spent = {}, under = {}, lims = {};
+  for (const w of MARKET_ROW) { const M = MARKETS[w], v = await read(MARKET_ROW.indexOf(w)); sides[w] = hlTradeSums(migrateTrades(v.trades, M.dp), migrateDeps(v.deps, M.dp), w === "fx"); }
+  const v = await read(MARKET_ROW.length), spending = migrateSpending(v.spending || {}), incomes = spreadIncomes(migrateIncomes(v.incomes || {})), spent = {}, under = {}, lims = {};
   const { limitOf } = finLimits({ incomes, limits: cleanLimits(v.limits), spendRule: cleanRule(v.rule), ruleByMonth: cleanRuleByMonth(v.ruleByMonth) });
   for (const k in spending) if (spending[k].length) { const mk = k.slice(0, 7); spent[k] = finSpent(spending[k]); under[k] = spent[k] <= (lims[mk] ??= limitOf(+k.slice(0, 4), +k.slice(5, 7) - 1)); }
-  const rates = await rawStore.get(FX_RATES_KEY).then((r) => JSON.parse(r.value)).catch(() => null), usd = Number(rates && rates.usdt);
-  return { sides, usd: usd > 1000 ? usd : FX_DEFAULT.IDR,
-           fin: { spent, under, inc: Object.entries(incomes).flatMap(([mk, l]) => l.map((it) => [mk, it.day, it.amount])), goals: cleanGoals(v.goals).map((g) => ({ id: String(g.id), name: g.name, target: g.target, saved: g.deposits.reduce((a, d) => a + d.amount, 0) })) } };
+  let usd = 0;
+  try { usd = Number(JSON.parse(all[keys.length]).usdt); } catch (e) { /* no rate kept yet */ }
+  hlOxLast.raw = all;
+  return (hlOxLast.ox = { sides, usd: usd > 1000 ? usd : FX_DEFAULT.IDR,
+           fin: { spent, under, inc: Object.entries(incomes).flatMap(([mk, l]) => l.map((it) => [mk, it.day, it.amount])), goals: cleanGoals(v.goals).map((g) => ({ id: String(g.id), name: g.name, target: g.target, saved: g.deposits.reduce((a, d) => a + d.amount, 0) })) } });
 };
 
 // Project: the one he is in, over its moving picture: its name, how far in, why, and its goals to tick right here
@@ -20609,8 +20759,9 @@ const hlAsgSay = (r) => [r.due && `${hlNice(r.due)} ${r.due.slice(0, 4)}`, r.at 
    "(25%)" or "[15%]", is taken out of it. Tested on his pictures: tools/ocr/fixtures (npm run test-ocr) */
 // small slips of the reading put right (1 January 2027): a letter for a digit inside a time ("1O:00", "l3:00"), "prn" / "prs"
 // for "pm", and a day read with an accent ("Thư, 12 Nov")
+const hlLatin = (t) => String(t || "").replace(/[АВЕКМНОРСТУХІаеорсухі]/g, (c) => "ABEKMHOPCTYXIaeopcyxi"["АВЕКМНОРСТУХІаеорсухі".indexOf(c)]);      // (a Latin letter read as its Russian twin: "CAК")
 const hlOcrFix = (raw) => {
-  const t = String(raw || "").replace(/\s+/g, " ").trim()
+  const t = hlLatin(raw).replace(/\s+/g, " ").trim()
     .replace(/(?<![A-Za-z0-9])([\dOoQIl|]{1,2})([:.])([\dOoQIl|]{2})(?=$|[^A-Za-z0-9]|\s?[ap]\.?[mr])/g, (m, a, c, b) => (/\d/.test(c === ":" ? m : a) ? `${a}${c}${b}`.replace(/[OoQ]/g, "0").replace(/[Il|]/g, "1") : m))
     .replace(/(\d)\s?([ap])(?:rn|rs|n)\b/gi, "$1$2m");
   const flat = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -22928,15 +23079,18 @@ const HlScene = ({ look, own, sc, mode, setMode, onLook, onEdit }) => {
   const set = (q) => put(at, { ...p, ...q });
   const moves = p && kind.m !== "bolt" ? HL_MOVES[strip ? "strip" : at === "air" ? "air" : "body"] : [];
   const move = p && (p.m || kind.m || (strip || at === "air" ? "left" : "still")), acts = at === "who" && p && kind.n > 1;
+  // the ready-made pictures come in six a frame: all 24 in one go held the page for 58ms (1 January 2027)
+  const tiles = [...(own ? ["own"] : []), ...HL_LOOKS], [pics, setPics] = useState(0);
+  useEffect(() => { if (mode !== "ready" || pics >= tiles.length) return undefined; const r = requestAnimationFrame(() => setPics((n) => n + 6)); return () => cancelAnimationFrame(r); }, [mode, pics, tiles.length]);
   const world = (HL_WORLDS.find(([k]) => hlSameWorld(SCN[k], sc)) || [])[0];
   return (
     <div className="pm-make">
       <SlideSeg value={mode} onPick={setMode} options={[["ready", "Ready-made"], ["basic", "Basic"], ["adv", "Advanced"]]} />
       {mode === "ready" && (
         <Pick as="div" base="pm-grid" role="group" aria-label="Ready-made pictures">
-          {[...(own ? ["own"] : []), ...HL_LOOKS].map((l) => (
+          {tiles.map((l, i) => (
             <button key={l} className={`pm-tile${l === look ? " on" : ""}`} aria-pressed={l === look} onClick={() => onLook(l)}>
-              <span className="pm-pic"><span><Scn look={l} scene={l === "own" ? own : undefined} th /></span></span><b>{l === "own" ? "Mine" : SCN[l].name}</b>
+              <span className="pm-pic"><span>{i < pics && <Scn look={l} scene={l === "own" ? own : undefined} th />}</span></span><b>{l === "own" ? "Mine" : SCN[l].name}</b>
             </button>
           ))}
         </Pick>
@@ -24261,7 +24415,7 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
     },
   };
   // the other sides' figures, read only while a goal counts from them, and again on coming back to Health's Home or on a new day
-  const [ox, setOx] = useState(null), linked = h.projects.some((p) => p.goals.some(hlGoalLinked));
+  const [ox, setOx] = useState(hlOxLast.ox), linked = h.projects.some((p) => p.goals.some(hlGoalLinked));
   useEffect(() => { if (!loaded || (!linked && view === "home")) return undefined; let off = false; const t = setTimeout(() => hlOthers().then((v) => { if (!off) setOx(v); }).catch((e) => console.error("goals from the other sides:", e)), linked ? 0 : 600); return () => { off = true; clearTimeout(t); }; }, [loaded, linked, view, today]);
   const hlCtx = useHlDashCtx({ h, todayKey: today, api: dashApi, loaded, ox });
   const pickHome = (on) => { setHomeOn(on); savePrefs({ home: on }); if (on) setView("home"); else if (view === "home") showDay(); window.scrollTo({ top: 0 }); };

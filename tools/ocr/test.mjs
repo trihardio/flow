@@ -53,7 +53,7 @@ const wantAsg = {
 wantAsg["asg-3-canvas"] = [{ title: "Assignment 1 Report", due: "2026-11-20", at: "23:59" }, { title: "Quiz 2", due: "2026-11-23", at: "17:00" }, { title: "Group Project", due: "2026-12-04", at: "23:59" }];
 // expenses (finReadShot), read against 31 December 2026
 const wantFin = {
-  "fin-1-wallet": [{ amount: 12.5, cur: "MYR", day: "2026-12-31", who: "Starbucks Klcc", credit: false }, { amount: 50, cur: "MYR", day: "2026-12-31", credit: true }, { amount: 8, cur: "MYR", day: "2026-12-30", who: "Grab", credit: false }, { amount: 1204.9, cur: "MYR", day: "2026-12-30", who: "KK Mart", credit: false }],
+  "fin-1-wallet": [{ amount: 12.5, cur: "MYR", day: "2026-12-31", who: "Starbucks KLCC", credit: false }, { amount: 50, cur: "MYR", day: "2026-12-31", credit: true }, { amount: 8, cur: "MYR", day: "2026-12-30", who: "Grab", credit: false }, { amount: 1204.9, cur: "MYR", day: "2026-12-30", who: "KK Mart", credit: false }],
   "fin-2-mutasi": [{ amount: 48500, cur: "IDR", day: "2026-12-30", who: "Indomaret Sudirman", credit: false }, { amount: 1250000, cur: "IDR", day: "2026-12-29", who: "Toko Contoh Jaya", credit: false }, { amount: 500000, cur: "IDR", day: "2026-12-28", credit: true }],
   "fin-3-receipt": [{ amount: 11.66, cur: "MYR", day: "2026-12-29", who: "Kedai Contoh" }],
   "fin-4-paid": [{ amount: 25, cur: "MYR", day: "2026-12-29", who: "Mamak Corner" }],

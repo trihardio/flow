@@ -3382,7 +3382,7 @@ const homelag = async (c) => {
   await top(); await c.sleep(400);
   // (Edit widgets and Done are one button since the fewer-buttons pass, .dg-main: it had been .dg-btn.pri, and this journey
   // stopped entering edit mode. 10 November 2026)
-  await c.step("edit-1", () => c.press(".dash-tools .dg-main"), 900);
+  await c.step("edit-1", () => c.press(".dash-tools .dg-main"), 1700);      // (its buttons slide out for over a second: at 900ms the next press missed, 1 January 2027)
   // (by their names, not their places: with the board full, Add widget is greyed out, an Esc with nothing open then ended
   // editing, and the next press by place hit Calendar; 23 October 2026)
   const ADD = '.dash-tools .dg-btn[title="Add a widget"]', LAY = '.dash-tools .dg-btn[title="Ready-made arrangements to start from"]';
@@ -3394,6 +3394,7 @@ const homelag = async (c) => {
       await c.step(`gallery-close-${n}`, async () => c.key("Escape"), 600);
     }
     await c.step(`layouts-${n}`, () => c.press(LAY), 1100);
+    c.log("LAYOUTS", n, await c.js(`(() => { const d = document.querySelector('[role=dialog]'), b = document.querySelector(${JSON.stringify(LAY)}), r = b && b.getBoundingClientRect(), t = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return (d ? d.ariaLabel : 'no sheet') + ', button ' + (r ? Math.round(r.left) + ' ' + Math.round(r.top) + ' ' + Math.round(r.width) + ', on top ' + (t ? t.className : 'nothing') : 'gone') + ', editing ' + !!document.querySelector('.dg-board.edit'); })()`));
     await c.step(`layouts-close-${n}`, async () => c.key("Escape"), 600);
   }
   for (const n of [1, 2]) {
@@ -3408,15 +3409,15 @@ const homelag = async (c) => {
       c.wc.sendInputEvent({ type: "mouseUp", x: Math.round(a.x + (n === 1 ? 210 : -210)), y: Math.round(a.y + 90), button: "left", clickCount: 1 });
     }, 1000);
   }
-  await c.step("done-1", () => c.press(".dash-tools .dg-main"), 900);
-  await c.step("edit-2", () => c.press(".dash-tools .dg-main"), 900);
-  await c.step("done-2", () => c.press(".dash-tools .dg-main"), 900);
+  await c.step("done-1", () => c.press(".dash-tools .dg-main"), 1700);
+  await c.step("edit-2", () => c.press(".dash-tools .dg-main"), 1700);
+  await c.step("done-2", () => c.press(".dash-tools .dg-main"), 1700);
   for (const n of [1, 2]) {
     await c.step(`scroll-down-${n}`, () => c.scroll(1400, 900), 1200);
     await c.step(`scroll-up-${n}`, () => c.scroll(-1600, 700), 1000);
   }
   for (const n of [1, 2]) {
-    await c.step(`calendar-${n}`, () => c.press(".dash-tools .dg-btn", 0), 2200);
+    await c.step(`calendar-${n}`, () => c.press('.dash-tools .dg-btn[title^="Calendar"]'), 2200);
     await c.step(`home-btn-${n}`, () => c.press(".snav-home"), 2000);
   }
   await c.step("leave-1", () => into(".foot-logo"), 4600);
@@ -5947,7 +5948,7 @@ const uiastra = async (c) => {
 const finshot = async (c) => {
   const myr = (process.env.CUR || "MYR") === "MYR";
   const seed = { spending: { "2026-11-08": [{ id: "e1", amount: Math.round(4.8 * 4400), desc: "train" }] }, incomes: {}, limits: {}, currency: myr ? "MYR" : "IDR", goals: [], debts: [], plans: [] };
-  const f = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../ocr/fixtures/fin-bank-list.json"), "utf8"));
+  const f = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, `../ocr/fixtures/${process.env.FIX || "fin-bank-list"}.json`), "utf8"));
   const lines = f.lines.map(([t, x, y, w, h]) => ({ t, c: 1, x: x / f.W, y: y / f.H, w: w / f.W, h: h / f.H }));
   await c.sleep(SPLASH_MS);
   await typeName(c, "Flow");
@@ -5960,6 +5961,7 @@ const finshot = async (c) => {
   await c.press(".dash-tools .dg-btn", 0); await c.sleep(2400);
   await c.press(".ycell", await monthBox(c)); await c.sleep(3200);
   await c.press(`.cell[data-day="${new Date().getDate()}"]`); await c.sleep(1600);
+  if (await c.js("!!document.querySelector('.more-btn')")) {
   await c.js("document.querySelector('.more-btn').scrollIntoView({ block: 'center', behavior: 'instant' }); 0"); await c.sleep(1200);
   c.log("ROW", await c.js(`JSON.stringify([...document.querySelector('.more-btn').parentElement.children].map((e) => e.getAttribute('aria-label') || e.getAttribute('title') || e.placeholder || e.className))`));
   await c.shot("1-row");
@@ -5967,6 +5969,7 @@ const finshot = async (c) => {
   c.log("MENU", await c.js(`JSON.stringify([...document.querySelectorAll('.ctx .ctx-t')].map((e) => e.textContent))`));
   await c.shot("2-menu");
   c.key("Escape"); await c.sleep(400);
+  } else { c.log("NO DAY PANEL", await c.js("JSON.stringify([document.title, [...document.querySelectorAll('.month-big, .ycell')].slice(0, 3).map((e) => e.textContent.slice(0, 40)), document.querySelectorAll('.cell').length])")); await c.shot("1-where"); }
   c.log("STAND-IN", await c.js(`(() => { const real = window.flowHealth; Object.defineProperty(window, 'flowHealth', { configurable: true, value: { ...real, ocr: async () => ({ W: 1, H: 1, lines: window.__ocrLines || [] }) } }); HTMLInputElement.prototype.click = function () { window.__boxAsked = (window.__boxAsked || 0) + 1; }; return 'set'; })()`));
   await c.js(`window.__ocrLines = ${JSON.stringify(lines)}; 0`);
   await c.js(`(async () => { const cv = document.createElement('canvas'); cv.width = 40; cv.height = 40; const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png')); const dt = new DataTransfer(); dt.items.add(new File([blob], 'bank.png', { type: 'image/png' })); window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return 1; })()`);
@@ -6425,6 +6428,29 @@ const projects = async (c) => {
 // The refine pass (31 December 2026; `--fresh --shots`): a year typed by hand in a project's Until and an assignment's due date
 // is kept, 199 of 200 is not 100%, the wrapped's tiles lift under the pointer, the calendar symbol in both looks, and a
 // drifting picture alone on Home rests with nobody there (57s of waiting)
+// Health's Home and its day page in turn, five times, then the project's pictures (--trace; 1 January 2027): short, to compare two builds with --dist=
+const hlday = async (c) => {
+  const tap = (sel) => c.js(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); if (!b) return 'MISSING ' + ${JSON.stringify(sel)}; b.click(); return 'ok'; })()`).then((v) => { if (v !== "ok") c.log(v); });
+  await c.sleep(SPLASH_MS);
+  await c.press(".ring-unit"); await c.sleep(1500); await c.press(".ring-unit"); await c.sleep(4500);
+  for (const n of [1, 2, 3, 4, 5]) {
+    await c.step(`day-${n}`, () => tap('.wdg[data-w="hproj"] .wd-title-link'), 1800);
+    if (n === 5) { await c.step("pictures", () => tap(".pj-set"), 1500); await c.step("pictures-shut", () => tap(".pj-set"), 800); }
+    await c.step(`home-${n}`, () => c.js(`(document.querySelector('.side-rail [aria-label="Home"], button[aria-label="Home"], [title^="Home"]') || { click() {} }).click()`), 1800);
+  }
+};
+// where `homelag` loses edit mode (1 January 2027): each press of Edit, Add a widget, Esc, Layouts on its own, with what is open after
+const editprobe = async (c) => {
+  const now = (n) => c.js(`(() => { const d = document.querySelector('[role=dialog]'), b = [...document.querySelectorAll('.dash-tools .dg-btn')].map((e) => e.title.slice(0, 18) + '@' + Math.round(e.getBoundingClientRect().left) + (e.disabled ? ' off' : '')); return (d ? 'sheet ' + d.ariaLabel : 'no sheet') + ', editing ' + !!document.querySelector('.dg-board.edit') + ', ' + b.join(' | '); })()`).then((v) => c.log("NOW", n, v));
+  const ADD = '.dash-tools .dg-btn[title="Add a widget"]', LAY = '.dash-tools .dg-btn[title="Ready-made arrangements to start from"]';
+  await c.sleep(SPLASH_MS);
+  await c.press(".coin-unit"); await c.sleep(1000); await c.press(".coin-unit"); await c.sleep(1600); await c.press(".coin-unit"); await c.sleep(4500);
+  await now("home"); await c.press(".dash-tools .dg-main"); await c.sleep(Number(process.env.WAIT) || 1700); await now("edit");
+  for (const n of [1, 2]) {
+    await c.press(ADD); await c.sleep(1100); await now("add"); if (c.shots) await c.shot(`add-${n}`); c.key("Escape"); await c.sleep(150); await now("esc 150ms"); await c.sleep(600); await now("esc");
+    await c.press(LAY); await c.sleep(1100); await now("layouts"); if (c.shots) await c.shot(`lay-${n}`); c.key("Escape"); await c.sleep(700); await now("esc");
+  }
+};
 // Health's lag with the moving pictures on it (--trace, usual profile; 1 January 2027), each thing twice: into Health, its Home
 // left to play for 4s, another quote (its picture fades), scrolled, the day page, the project's 24 pictures opened, one
 // under the pointer, one chosen, Home again, out. FRAMES: how many in 3s and the longest gap while the pictures play
@@ -6589,5 +6615,5 @@ const scenes = async (c) => {
   await c.js(`(() => { const b = [...document.querySelectorAll('button[aria-label="Settings"]')].pop(); if (b) b.click(); })()`); await c.sleep(900); await c.press(".th-sw"); await c.sleep(900); await c.key("Escape"); await c.sleep(900); await top(); await c.sleep(600); await c.shot("light-adv");
   c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
 };
-module.exports = { scnlag, goallink, scenes, refine, projects, numlist, clsasg, dayglide, finshot, hltitle, hlwrap, asgrich, wgmotion, glasstint, wgall, projpast, rulesince, rulepeek, duestack, golf, clsprof, hlfolder, dueshot, daily, bins, fewer, hlturn, uitour, hlkind, hldue, hlbarline, hlshop, uiastra, glasspanes, hlsleep, otherpop, edgeright, richnotes, roworder, asgfields, scorepop, wkfund, finsubs, expedit, hllessons, sidetidy, snavglass, hlarrange, hlasg, hltime, hltoday, footapps, avgwrap, edgesize, kbset, doneshots, donereal, doneglow, doneframes, hlhome, donebisect, donelag, lagtoday, stagekeys, fxdoor, worthit, morphframes, jumps, hintslide, editmorph, mergesmoke, lookall, sweep, press, polish, fixes, health, hbackup, hphone, splitdots, stackpre, stacks, incsplit, dashgap, rpcaret, incmonths, calcpad, glasslook, barcheck, timeplan, optlook4, optlook3, optfolds, optlook, rulelook, motion, motionpass, newlag, galmotion, exch2, details, exch, coldscroll, setlook, dashlook, homeenter, homelag, glassfade, dashfit, glassk, dashpre, dash, rulecheck, tileaudit, parttest, light, hunt, devacc, testdata, shotx, lagnew, tlook, safety, copyday, others, look, week, logpill, proj, backdrop, heads, year, launch, stage, intro, reset, finance, cards, pull, flow, term, idxj, hero, nospend, foot, keys, backup, dragmove, plans, pick, scoreinfo, trade: trading(false), stocks: trading(true), fx: trading("fx"), seedprep, dump, corners, firsts, rested, parts, imbox, items, bill, testlv, tiles, pxink, score81, fxdie,
+module.exports = { hlday, editprobe, scnlag, goallink, scenes, refine, projects, numlist, clsasg, dayglide, finshot, hltitle, hlwrap, asgrich, wgmotion, glasstint, wgall, projpast, rulesince, rulepeek, duestack, golf, clsprof, hlfolder, dueshot, daily, bins, fewer, hlturn, uitour, hlkind, hldue, hlbarline, hlshop, uiastra, glasspanes, hlsleep, otherpop, edgeright, richnotes, roworder, asgfields, scorepop, wkfund, finsubs, expedit, hllessons, sidetidy, snavglass, hlarrange, hlasg, hltime, hltoday, footapps, avgwrap, edgesize, kbset, doneshots, donereal, doneglow, doneframes, hlhome, donebisect, donelag, lagtoday, stagekeys, fxdoor, worthit, morphframes, jumps, hintslide, editmorph, mergesmoke, lookall, sweep, press, polish, fixes, health, hbackup, hphone, splitdots, stackpre, stacks, incsplit, dashgap, rpcaret, incmonths, calcpad, glasslook, barcheck, timeplan, optlook4, optlook3, optfolds, optlook, rulelook, motion, motionpass, newlag, galmotion, exch2, details, exch, coldscroll, setlook, dashlook, homeenter, homelag, glassfade, dashfit, glassk, dashpre, dash, rulecheck, tileaudit, parttest, light, hunt, devacc, testdata, shotx, lagnew, tlook, safety, copyday, others, look, week, logpill, proj, backdrop, heads, year, launch, stage, intro, reset, finance, cards, pull, flow, term, idxj, hero, nospend, foot, keys, backup, dragmove, plans, pick, scoreinfo, trade: trading(false), stocks: trading(true), fx: trading("fx"), seedprep, dump, corners, firsts, rested, parts, imbox, items, bill, testlv, tiles, pxink, score81, fxdie,
   "year-finance": yearpops("finance"), "year-crypto": yearpops("crypto"), "year-idx": yearpops("idx"), "year-fx": yearpops("fx") };

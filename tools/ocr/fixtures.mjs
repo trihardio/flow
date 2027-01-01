@@ -33,7 +33,7 @@ for (const file of readdirSync(join(here, "fixtures")).filter((n) => n.endsWith(
   for (const f of [JSON.parse(readFileSync(join(here, "fixtures", file), "utf8"))].flat()) {
   // (kind "expenses": the finance side's reader of a bank's list or a receipt, 10 November 2026)
   const got = f.kind === "timetable" ? hlReadTimetable(lines(f), f.W, f.H, null) : f.kind === "expenses" ? finReadShot(lines(f), new Date(f.now)) : hlAsgReadMany(lines(f), new Date(f.now));
-  const keys = f.kind === "timetable" ? ["name", "dow", "from", "to"] : f.kind === "expenses" ? ["amount", "cur", "day", "pend", "who", "credit"] : ["cls", "title", "due", "at", "weight", "kind"];
+  const keys = f.kind === "timetable" ? ["name", "dow", "from", "to"] : f.kind === "expenses" ? ["amount", "cur", "day", "pend", "who", "credit", "moved", "guess"] : ["cls", "title", "due", "at", "weight", "kind"];
   const say = (o) => keys.filter((k) => o[k] != null && o[k] !== "").map((k) => `${k}=${o[k]}`).join(" ");
   const left = [...got], miss = [];
   for (const e of f.expect) {

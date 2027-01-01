@@ -382,10 +382,11 @@ function run(argv) {
   const worth = (ls) => ls.reduce((n, l) => n + l.c * l.t.length, 0);
   all.sort((p, q) => worth(q) - worth(p));
   const same = (p, q) => { const o = over(p, q); return o > 0.6 * (p.w * p.h + q.w * q.h - o); };
-  // the best reading, each line in the words most readings gave it, and the sure lines only another one found
+  // the best reading, each line in the words most readings gave it (of about its own length: one that split "28/12 TARIKAN ATM"
+  // in two has only a part of it to say), and the sure lines only another one found
   const lines = all[0].map((l) => {
     const said = new Map();
-    for (const r of all) { const m = r === all[0] ? l : r.find((q) => same(l, q)); if (m) said.set(m.t, (said.get(m.t) || 0) + m.c); }
+    for (const r of all) { const m = r === all[0] ? l : r.find((q) => same(l, q)); if (m && Math.abs(m.t.length - l.t.length) <= Math.max(1, l.t.length * 0.1)) said.set(m.t, (said.get(m.t) || 0) + m.c); }
     const t = [...said].reduce((b, e) => (e[1] > b[1] + 1e-6 ? e : b))[0];
     return Object.assign({}, l, { t: t });
   });
