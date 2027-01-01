@@ -3,7 +3,16 @@
 Back to [[HOME]] · [[notes/inbox]] · Checked against the code and git on 9 November 2026: what was done since is gone from here (the 23 October stash work merged, the timetable reader, the monthly spending rule, Electron's language packs cut). Read this first next session; take each item off when it is done, and put a new one in when a session stops half way.
 
 ## Release
-- 1.3.0 (31 December 2026) is on GitHub and in his Applications: Projects, Quotes, the 16 moving pictures and their maker, the refine pass. Nothing waits for a release.
+- 1.3.1 (1 January 2027): the picture readers, a quote a day, goals linked to trading and finance. See [[notes/installer]].
+
+## Picture readers (1 January 2027): out in 1.3.1
+- **State**: finished ([[notes/health]] "The picture readers, all of them"). To go back: "load before_better_reader".
+- **Waiting for him**: a real screenshot that still fails. Which ones failed before is not known: the tests are drawn look-alikes and made-up layouts. One of his: `node tools/ocr/fixtures.mjs --read <picture>` gives its lines for a new fixture.
+
+## A quote a day, and goals linked to trading and finance (31 December 2026): out in 1.3.1
+- [[notes/health]] "A quote a day" and "Goals linked to the other sides". To go back: "load before_daily_quote".
+- **Waiting for him**: the amount for "Hit my money goal" (it can be Trading › Profit or Finance › Money left).
+- Not done: the project's checklist shown on the trading and finance Homes themselves (he may mean that too); smoothness on his screen.
 
 ## Projects and quotes (31 December 2026): out in 1.3.0
 - **State**: finished, installed and released.

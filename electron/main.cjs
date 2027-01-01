@@ -334,7 +334,8 @@ const phoneRead = async () => {
 const OCR_JS = `/* ocr-start */ObjC.import("Vision"); ObjC.import("Foundation"); ObjC.import("CoreImage"); ObjC.import("CoreGraphics");
 function run(argv) {
   const a = Number(argv[1] || 0) * Math.PI / 180;        // turned back by the slant measured (Core Image turns the other way round)
-  let ci = $.CIImage.imageWithContentsOfURL($.NSURL.fileURLWithPath(argv[0]));
+  // (turned upright by the photo's own tag: a phone writes a photo taken upright as a sideways one and a tag)
+  let ci = $.CIImage.imageWithContentsOfURLOptions($.NSURL.fileURLWithPath(argv[0]), $({ kCIImageApplyOrientationProperty: true }));
   if (ci.isNil()) return JSON.stringify({ error: "read" });
   if (a) ci = ci.imageByApplyingTransform({ a: Math.cos(a), b: Math.sin(a), c: -Math.sin(a), d: Math.cos(a), tx: 0, ty: 0 });
   const W = Number(ci.extent.size.width), H = Number(ci.extent.size.height);
@@ -345,18 +346,51 @@ function run(argv) {
     const bmp = rep.isNil() ? null : rep.representationUsingTypeProperties($.NSBitmapImageFileTypeBMP, $());
     return JSON.stringify(bmp && !bmp.isNil() ? { bmp: bmp.base64EncodedStringWithOptions(0).js } : { error: "px" });
   }
-  const handler = $.VNImageRequestHandler.alloc.initWithCIImageOptions(ci, $({}));
-  const req = $.VNRecognizeTextRequest.alloc.init;
-  req.recognitionLevel = 0;
-  req.usesLanguageCorrection = false;
-  if (!handler.performRequestsError($([req]), $())) return JSON.stringify({ error: "read" });
-  const res = req.results, out = [];
-  for (let i = 0; i < res.count; i++) {
-    const o = res.objectAtIndex(i), c = o.topCandidates(1).objectAtIndex(0), b = o.boundingBox;
-    const q = [o.topLeft, o.topRight, o.bottomRight, o.bottomLeft].flatMap((p) => [p.x * W, (1 - p.y) * H]).map((v) => Math.round(v * 10) / 10);
-    out.push({ t: c.string.js, c: c.confidence, x: b.origin.x, y: 1 - b.origin.y - b.size.height, w: b.size.width, h: b.size.height, q: q });
-  }
-  return JSON.stringify({ W: W, H: H, lines: out });
+  // one reading, the picture enlarged k times; places come back in the picture's own pixels whatever k is. A long scrolled
+  // screenshot is read in bands (the system drops lines of a very tall picture without a word: the top 7 of 72), a little over
+  // each other; a line cut by a band's edge is left to the band that has it whole
+  const n = H > 2.6 * W ? Math.ceil(H / (2 * W)) : 1, lap = n > 1 ? 0.15 * W / H : 0;
+  const read = (k) => {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const y0 = Math.max(0, i / n - lap), y1 = Math.min(1, (i + 1) / n + lap), got = band(k, y0, y1);
+      if (!got) return null;
+      for (const l of got) if ((i === 0 || l.y > y0 + 0.3 * l.h) && (i === n - 1 || l.y + l.h < y1 - 0.3 * l.h) && !(n > 1 && out.some((q) => over(l, q) > 0.3 * Math.min(l.w * l.h, q.w * q.h)))) out.push(l);
+    }
+    return out;
+  };
+  const over = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
+  const band = (k, y0, y1) => {
+    const e = ci.extent, part = n === 1 ? ci : ci.imageByCroppingToRect({ origin: { x: e.origin.x, y: e.origin.y + (1 - y1) * H }, size: { width: W, height: (y1 - y0) * H } });
+    const big = k === 1 ? part : part.imageByApplyingFilterWithInputParameters("CILanczosScaleTransform", $({ inputScale: k, inputAspectRatio: 1 }));
+    const handler = $.VNImageRequestHandler.alloc.initWithCIImageOptions(big, $({})), req = $.VNRecognizeTextRequest.alloc.init;
+    req.recognitionLevel = 0;
+    req.usesLanguageCorrection = false;
+    if (!handler.performRequestsError($([req]), $())) return null;
+    const res = req.results, out = [];
+    for (let i = 0; i < res.count; i++) {
+      const o = res.objectAtIndex(i), c = o.topCandidates(1).objectAtIndex(0), b = o.boundingBox;
+      const q = [o.topLeft, o.topRight, o.bottomRight, o.bottomLeft].flatMap((p) => [p.x * W, (y0 + (1 - p.y) * (y1 - y0)) * H]).map((v) => Math.round(v * 10) / 10);
+      out.push({ t: c.string.js, c: Number(c.confidence), x: b.origin.x, y: y0 + (1 - b.origin.y - b.size.height) * (y1 - y0), w: b.size.width, h: b.size.height * (y1 - y0), q: q });
+    }
+    return out;
+  };
+  // small text is missed or misread at a picture's own size, and no one size reads every picture best: it is read at a few,
+  // and they vote (1 January 2027; half-size look-alikes: 17 of 37 right at their own size)
+  const size = Math.sqrt(W * H), all = (size <= 800 ? [2, 3, 4] : size <= 1400 ? [1.5, 2, 3] : size <= 2600 ? [1, 1.5, 2] : [1, 1.4]).map(read).filter(Boolean);
+  if (!all.length) return JSON.stringify({ error: "read" });
+  const worth = (ls) => ls.reduce((n, l) => n + l.c * l.t.length, 0);
+  all.sort((p, q) => worth(q) - worth(p));
+  const same = (p, q) => { const o = over(p, q); return o > 0.6 * (p.w * p.h + q.w * q.h - o); };
+  // the best reading, each line in the words most readings gave it, and the sure lines only another one found
+  const lines = all[0].map((l) => {
+    const said = new Map();
+    for (const r of all) { const m = r === all[0] ? l : r.find((q) => same(l, q)); if (m) said.set(m.t, (said.get(m.t) || 0) + m.c); }
+    const t = [...said].reduce((b, e) => (e[1] > b[1] + 1e-6 ? e : b))[0];
+    return Object.assign({}, l, { t: t });
+  });
+  for (const r of all.slice(1)) for (const l of r) if (l.c >= 0.5 && !lines.some((q) => over(l, q) > 0.1 * Math.min(l.w * l.h, q.w * q.h))) lines.push(l);
+  return JSON.stringify({ W: W, H: H, lines: lines });
 }/* ocr-end */`;
 /* ocr-loop-start */
 // A photo taken at a slant: the reading misses words of a picture more than a little turned (7 of 18 lines of a table at
@@ -389,7 +423,8 @@ const ocrSkewOf = (pts, hgt) => {
 // (first the slope of the long lines, when they agree: the reading's corners are right for those, and a list, one line
 // a row, lines up the same at any angle)
 const ocrSkewLong = (lines) => {
-  const long = lines.filter((o) => Array.isArray(o.q) && o.q.length === 8 && o.q[2] - o.q[0] > 150);
+  // (long for its height: a short word's corners have no slope, whatever size the picture is)
+  const wide = (n, k) => lines.filter((o) => Array.isArray(o.q) && o.q.length === 8 && o.q[2] - o.q[0] > Math.max(n, k * (o.q[7] - o.q[1]))), long = wide(50, 6).length >= 2 ? wide(50, 6) : wide(150, 0);
   const sl = long.map((o) => (Math.atan2(o.q[3] - o.q[1], o.q[2] - o.q[0]) * 180) / Math.PI).filter((v) => Math.abs(v) > 0.5).sort((a, b) => a - b);
   return sl.length >= 2 && sl.length >= long.length * 0.5 && sl[sl.length - 1] - sl[0] < 2 ? sl[Math.floor(sl.length / 2)] : 0;
 };

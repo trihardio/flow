@@ -1,0 +1,5 @@
+[
+{"kind":"timetable","about":"list, Thư accent","W":1000,"H":2000,"lines":[["Thư, 12 Nov",50,200,143,40],["10.00am-12.00pm",50,280,195,40],["MGW1010: Tutorial",50,340,221,40]],"expect":[{"dow":3,"from":"10:00","to":"12:00","name":"MGW1010: Tutorial","room":""}]},
+{"kind":"timetable","about":"letters for digits","W":1000,"H":2000,"lines":[["Monday",50,200,78,40],["O8:00 - 1O:00",50,280,169,40],["Calculus II",50,340,143,40],["Friday",50,500,78,40],["l3:00 - 15:0O",50,580,169,40],["Physics",50,640,91,40]],"expect":[{"dow":0,"from":"08:00","to":"10:00","name":"Calculus II","room":""},{"dow":4,"from":"13:00","to":"15:00","name":"Physics","room":""}]},
+{"kind":"timetable","about":"8am-10am","W":1000,"H":2000,"lines":[["Monday",50,200,78,40],["8am-10am Calculus",50,280,221,40],["Friday",50,500,78,40],["1pm-3pm Physics",50,580,195,40]],"expect":[{"dow":0,"from":"08:00","to":"10:00","name":"Calculus","room":""},{"dow":4,"from":"13:00","to":"15:00","name":"Physics","room":""}]}
+]

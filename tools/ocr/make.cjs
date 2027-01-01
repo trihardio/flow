@@ -102,7 +102,24 @@ const table = page(`<h1 style="color:#2b6cb0;font-size:52px;margin:0 0 40px">Ass
   <tr><td><u>Assessment 2: Interview<br>Managers in Practice</u></td><td></td><td>Thursday, 10 December 2026,<br>11:55 PM</td></tr></table>`,
   `table { border-collapse: collapse; width: 1200px; font-size: 28px; line-height: 1.6; } td { padding: 22px 16px; vertical-align: middle; } td:first-child { padding-left: 90px; width: 440px; }
    .th td { font-weight: 700; color: #555; font-size: 23px; letter-spacing: 0.04em; padding-left: 30px; border-bottom: 2px solid #888; } .gp td { background: #f4f4f4; } .gp td:first-child u { color: #2b6cb0; font-weight: 700; }`);
-const all = { "1-grid": grid("Semester timetable", g1, true), "2-grid-plain": grid("Week", g2, false), "3-portal": portal, "4-list": list, "5-turned": turned, "6-merged": merged,
+// expenses (1 January 2027; made-up shops): an e-wallet's dark list with signs, a bank's list with no currency, a receipt with a
+// currency on every line photographed at a slant, the screen after paying, and a wallet's list scrolled long in one picture
+const pay = (n, sub, a) => `<div class="p"><div>${n}<small>${sub}</small></div><b>${a}</b></div>`;
+const wallet = dark("Transactions", `<div class="d">Today</div>${pay("Starbucks KLCC", "DuitNow QR · 14:02", "-RM12.50")}${pay("Ali bin Abu", "Received · 11:20", "+RM50.00")}
+  <div class="d">Yesterday</div>${pay("Grab", "Online payment · 20:41", "-RM8.00")}${pay("KK Mart", "DuitNow QR · 18:03", "-RM1,204.90")}
+  <style>.p { display: flex; justify-content: space-between; align-items: center; padding: 11px 4px; font-size: 14px; } .p small { display: block; font-size: 11px; color: #8d949b; margin-top: 3px; } .p b { font-weight: 500; }</style>`);
+const mutasi = page(`<h2>Mutasi Rekening</h2><table><tr><td>30/12</td><td>INDOMARET SUDIRMAN</td><td>48.500,00 DB</td></tr><tr><td>29/12</td><td>TOKO CONTOH JAYA</td><td>1.250.000,00 DB</td></tr>
+  <tr><td>28/12</td><td>SETORAN TUNAI</td><td>500.000,00 CR</td></tr></table>`, `table { width: 560px; border-collapse: collapse; font-size: 13px; } td { padding: 12px 8px; border-bottom: 1px solid #ddd; } td:last-child { text-align: right; }`);
+const till = page(`<div class="r"><center><b>KEDAI CONTOH</b><br>Jalan Satu, Subang Jaya<br>29/12/2026 13:20</center><br>${[["Nasi lemak", "RM 8.50"], ["Teh tarik", "RM 2.50"], ["Subtotal", "RM 11.00"], ["SST 6%", "RM 0.66"], ["TOTAL", "RM 11.66"], ["Cash", "RM 20.00"], ["Change", "RM 8.34"]].map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join("")}</div>`,
+  `body { background: #7b6a58; } .r { width: 330px; margin: 40px 60px; padding: 26px; background: #f3f0e8; font: 15px Menlo, monospace; line-height: 1.7; transform: rotate(-3deg); color: #3a3a3a; } .r div { display: flex; justify-content: space-between; }`);
+const paid = page(`<center><h2>Payment successful</h2><div style="font-size:34px;margin:24px">RM 25.00</div></center><div class="k"><span>Paid to</span><span>Mamak Corner</span></div><div class="k"><span>Date</span><span>29 Dec 2026, 8:10 PM</span></div>
+  <div class="k"><span>Reference no.</span><span>202612290001234</span></div>`, `body { width: 360px; } .k { display: flex; justify-content: space-between; padding: 12px 0; font-size: 13px; color: #444; }`);
+const longDays = Array.from({ length: 24 }, (_, i) => 30 - i);
+const long = page(longDays.map((d) => `<div class="d">${d} Dec 2026</div><div class="p"><span>Kedai Nombor ${d}</span><b>RM${d}.50</b></div>`).join(""),
+  `body { width: 380px; } .d { font-size: 12px; color: #777; padding: 16px 0 8px; } .p { display: flex; justify-content: space-between; font-size: 14px; padding: 12px 0 30px; }`);
+const canvas = page(["Assignment 1 Report|Due Nov 20 at 11:59pm", "Quiz 2|Due Nov 23 at 5pm", "Group Project|Due Dec 4 at 11:59pm"].map((q) => `<div class="a"><b>${q.split("|")[0]}</b><small>${q.split("|")[1]}</small></div>`).join(""),
+  `.a { padding: 14px 0 20px; border-bottom: 1px solid #ddd; width: 520px; } .a b { display: block; font-size: 15px; font-weight: 600; } .a small { font-size: 12px; color: #666; }`);
+const all = { "fin-1-wallet": wallet, "fin-2-mutasi": mutasi, "fin-3-receipt": till, "fin-4-paid": paid, "fin-5-long": long, "asg-3-canvas": canvas, "1-grid": grid("Semester timetable", g1, true), "2-grid-plain": grid("Week", g2, false), "3-portal": portal, "4-list": list, "5-turned": turned, "6-merged": merged,
               "7-week-dark": weekDark, "asg-1-deadlines": dueDark, "asg-2-table": table };
 // (8-allocate, his portal's grid drawn small, is left out: drawn at its size the reading took "Tutorial" for "Ttonal"; the real
 // screenshot of it is "c-monash" above, read right on 28 October 2026)
@@ -111,6 +128,7 @@ app.whenReady().then(async () => {
   const w = new BrowserWindow({ show: false, width: 1280, height: 1240, webPreferences: { offscreen: true, zoomFactor: 1 } });
   w.webContents.setZoomFactor(1);
   for (const [name, html] of Object.entries(all)) {
+    if (/long/.test(name)) w.setContentSize(440, 2700); else w.setContentSize(1280, 1240);
     await w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
     await new Promise((r) => setTimeout(r, 400));
     const img = await w.webContents.capturePage();

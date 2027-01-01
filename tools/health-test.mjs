@@ -17,7 +17,7 @@ const rest = block("const HL_KEY = ", "/* ---------- Apple Health:");
 const apple = block("/* ---------- Apple Health:", "/* ---------- health: what the page shows");
 const shotIdOk = (id) => typeof id === "string" && /^(hl-|ph:)[\w-]{1,60}$/.test(id);
 const H = new Function("shotIdOk", "rtClean", `${maths}\n${rest}\n${apple}\nreturn { hlBmi, hlBand, hlHealthy, hlBmr, hlStepKcal, hlStepKm, hlPlan, hlPlanAt, hlAddMonths, hlAddDays, hlDays, hlDow,
-  hlOn, hlRun, hl1rm, hlVolume, cleanHealth, hlOwn, hlBlank, HL_EMPTY, hlAppleRead, HL_FLOOR, hlPhoneRead, hlNumText, hlPhoneDay, hlKey, hlGoalAt, hlProjectAt, hlQuoteLine, hlCleanScene };`)(shotIdOk, (h) => (typeof h === "string" ? h : ""));   // (rtClean needs a page: here what is kept is passed through)
+  hlOn, hlRun, hl1rm, hlVolume, cleanHealth, hlOwn, hlBlank, HL_EMPTY, hlAppleRead, HL_FLOOR, hlPhoneRead, hlNumText, hlPhoneDay, hlKey, hlGoalAt, hlProjectAt, hlQuoteLine, hlCleanScene, hlTradeSums, cleanProjects: hlCleanProjects };`)(shotIdOk, (h) => (typeof h === "string" ? h : ""));   // (rtClean needs a page: here what is kept is passed through)
 
 let fails = 0, checks = 0;
 const quiet = process.argv.includes("--quiet");
@@ -230,5 +230,52 @@ console.log("8. projects");
   is("a line and who said it", [H.hlQuoteLine("\u201cHunger is hard\u201d \u2014 Cristiano Ronaldo"), H.hlQuoteLine("never out-worked"), H.hlQuoteLine("  ")], [{ t: "Hunger is hard", by: "Cristiano Ronaldo" }, { t: "never out-worked", by: "" }, { t: "", by: "" }]);
   is("kept in a backup, test ones left out", [H.hlOwn({ ...h, projects: [...h.projects, { id: "t", name: "T", goals: [], test: true }] }).projects.length, H.hlOwn(h).quotes.length, H.HL_EMPTY(H.hlBlank())], [2, 1, true]);
 }
+console.log("8b. goals counted from the other sides");
+{
+  const T = (pnl, o = {}) => ({ pnl, ...o });
+  const crypto = H.hlTradeSums({ "2027-01-05": [T(50, { risk: 1 })], "2027-01-20": [T(-10, { risk: 1 })], "2027-02-03": [T(-40, { risk: 1 })], "2027-03-02": [T(5)] }, { "2027-01-01": [{ amt: 1000 }] }, false);
+  is("a day's trades add up", crypto.day, { "2027-01-05": 50, "2027-01-20": -10, "2027-02-03": -40, "2027-03-02": 5 });
+  is("risk kept: January within 1%, February 4% lost, March not written down", crypto.kept, { "2027-01": true, "2027-02": false, "2027-03": false });
+  const fx = H.hlTradeSums({ "2027-01-08": [T(-20, { side: "long", open: 1.1, close: 1.095, sl: 1.095 })], "2027-02-08": [T(-90, { side: "short", open: 1.1, close: 1.13, sl: 1.11 })] }, {}, true);
+  is("forex: stopped at the stop, then far past it", fx.kept, { "2027-01": true, "2027-02": false });
+  const idx = H.hlTradeSums({ "2027-02-10": [T(2000000, { risk: 1 })] }, {}, false);
+  const ox = { sides: { crypto, idx, fx }, usd: 16000, fin: { spent: { "2027-01-03": 100000, "2027-01-04": 60000, "2026-12-30": 999999 }, under: { "2027-01-03": false, "2027-01-04": true, "2026-12-30": true }, inc: [["2027-01", null, 5000000], ["2027-01", 2, 1000000], ["2026-12", null, 7000000]], goals: [{ id: "g1", name: "Laptop", target: 20000000, saved: 5000000 }] } };
+  const p = { from: "2027-01-01", by: "2027-12-31" }, at = (g, today = "2027-03-15", o = ox) => { const a = H.hlGoalAt(H.hlBlank(), p, { of: 1, ...g }, today, o); return [Math.round(a.v), a.on]; };
+  is("green months, crypto", at({ kind: "gmonth", side: "crypto", of: 12 }), [1, false]);
+  is("green months, all in rupiah (February: +2jt, less $130)", at({ kind: "gmonth", side: "all", of: 2 }), [1, false]);
+  is("February with a dollar at 10.000: green", at({ kind: "gmonth", side: "all", of: 2 }, "2027-03-15", { ...ox, usd: 10000 }), [2, true]);
+  is("a month that is not over does not count", at({ kind: "gmonth", side: "crypto", of: 1 }, "2027-01-31"), [0, false]);
+  is("green days", at({ kind: "gday", side: "crypto", of: 2 }), [2, true]);
+  is("profit in dollars", at({ kind: "profit", side: "crypto", of: 100 }), [5, false]);
+  is("risk kept, forex", at({ kind: "risk", side: "fx" }), [1, true]);
+  is("money left: 6jt in, 160Rb out, December left out", at({ kind: "left", of: 5000000 }), [5840000, true]);
+  is("days under the limit", at({ kind: "limit", of: 2 }), [1, false]);
+  is("a savings goal", at({ kind: "saved", ref: "g1" }), [5000000, false]);
+  is("a savings goal since deleted", at({ kind: "saved", ref: "gone" }), [0, false]);
+  is("not read yet: nothing is reached", at({ kind: "gday", side: "all" }, "2027-03-15", null), [0, false]);
+  is("before the project starts", at({ kind: "left", of: 1 }, "2026-12-31"), [0, false]);
+  is("what is saved is made safe", H.cleanProjects([{ id: 1, name: "X", from: "2027-01-01", goals: [{ id: 1, text: "a", kind: "profit", of: 5, side: "zzz" }, { id: 2, text: "b", kind: "gym", of: 5, side: "fx" }] }])[0].goals.map((g) => [g.kind, g.side]), [["profit", "all"], ["gym", null]]);
+}
+console.log("9. a quote a day");
+{
+  const Q = new Function("SCN_NAMES", `const hlDays = ${H.hlDays.toString()};\n${block("const scnRnd = ", "// a skyline in steps")}\n${block("const scnOnce = ", "const scnRect = ")}
+    ${block("const SCN_WORDS = ", "// the walk's sky is")}\n${block("const HL_QUOTES = [", "\n];")}\n];\n${block("const hlQuoteFit = ", "const DgHQuote = ")}
+    return { HL_QUOTES, hlYear, hlDayLines, hlQuoteFit, scnFor };`)();
+  const looks = new Set([...block("const SCN = {", "\n};").matchAll(/^  (\w+): \{ name/gm)].map((m) => m[1])), n = Q.HL_QUOTES.length, days = Array.from({ length: 3 * n }, (_, i) => i);
+  is("enough lines for a year", n >= 366, true);
+  is("no line twice in the list", new Set(Q.HL_QUOTES.map((q) => q[0].toLowerCase().replace(/[^a-z]/g, ""))).size, n);
+  is("every line's picture exists", Q.HL_QUOTES.filter((q) => !looks.has(q[3])), []);
+  is("every picture has a line", [...looks].filter((l) => !Q.HL_QUOTES.some((q) => q[3] === l)), []);
+  const big = days.map((d) => Q.hlDayLines([], d, () => 20)[0]);
+  is("a year without a repeat, whichever day it starts", days.slice(0, 2 * n).every((d) => new Set(big.slice(d, d + 366).map((q) => q.t)).size === 366), true);
+  is("never yesterday's picture or person", big.filter((q, i) => i && (q.look === big[i - 1].look || q.by === big[i - 1].by)).map((q) => q.t), []);
+  const mine = [{ t: "One of mine.", by: "" }, { t: "Another.", by: "" }], own = days.map((d) => Q.hlDayLines(mine, d, () => 20)[0].t);
+  is("every third day is one of his own, in turn", own.slice(0, 7).map((t) => mine.findIndex((q) => q.t === t)), [0, -1, -1, 1, -1, -1, 0]);
+  for (const [w, room] of [[130, 60], [170, 90], [250, 110], [420, 160]]) {
+    const got = days.map((d) => Q.hlDayLines([], d, (t) => Q.hlQuoteFit(`“${t}”`, w, room))), t = got.map((q) => q[0].t);
+    is(`a new line every day in a box of ${w} x ${room} (${Q.HL_QUOTES.filter((q) => Q.hlQuoteFit(`“${q[0]}”`, w, room)).length} of ${n} fit, ${new Set(t.slice(0, 365)).size} different in a year)`, t.filter((q, i) => i && q === t[i - 1]).length, 0);
+  }
+}
+
 console.log(`\n${checks - fails} of ${checks} checks pass${fails ? `, ${fails} FAIL` : ""}`);
 process.exit(fails ? 1 : 0);

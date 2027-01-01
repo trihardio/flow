@@ -16,7 +16,7 @@ const pad = (x) => String(x).padStart(2, "0"), hlHm = (m) => `${pad(Math.floor(m
 // (taken out of App.jsx with everything it leans on, wherever that stands: pick.mjs, since 5 November 2026)
 const { hlReadTimetable: read } = await (await import("./pick.mjs")).pick(["hlReadTimetable"]);
 const { ocrStraight: straight, ocrBmp } = new Function(`${cut(main, "/* ocr-loop-start */", "/* ocr-loop-end */")}\nreturn { ocrStraight, ocrBmp };`)();
-const dir = process.argv[2] || path.join(os.tmpdir(), "flow-ocr"), tmp = path.join(os.tmpdir(), "flow-ocr-read.js");
+const dir = process.argv[2] || path.join(os.tmpdir(), "flow-ocr"), tmp = path.join(os.tmpdir(), `flow-ocr-read-${process.pid}.js`);
 fs.writeFileSync(tmp, js);
 const D = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
 const want = {
@@ -50,15 +50,35 @@ const wantAsg = {
   "asg-2-table": [{ title: "Assessment 1: Individual Reflections Essay (Management Around Me)", due: "2026-11-20", at: "23:55" }, { title: "Assignment 3A: Proposal Worksheet", due: "2027-01-04", at: "23:55" },
                   { title: "Assignment 3B: Case Analysis", due: "2027-01-22", at: "23:55" }, { title: "Assessment 2: Interview Managers in Practice", due: "2026-12-10", at: "23:55", weight: 30, kind: "talk" }],
 };
-const { hlAsgReadMany } = await (await import("./pick.mjs")).pick(["hlAsgReadMany"]);
+wantAsg["asg-3-canvas"] = [{ title: "Assignment 1 Report", due: "2026-11-20", at: "23:59" }, { title: "Quiz 2", due: "2026-11-23", at: "17:00" }, { title: "Group Project", due: "2026-12-04", at: "23:59" }];
+// expenses (finReadShot), read against 31 December 2026
+const wantFin = {
+  "fin-1-wallet": [{ amount: 12.5, cur: "MYR", day: "2026-12-31", who: "Starbucks Klcc", credit: false }, { amount: 50, cur: "MYR", day: "2026-12-31", credit: true }, { amount: 8, cur: "MYR", day: "2026-12-30", who: "Grab", credit: false }, { amount: 1204.9, cur: "MYR", day: "2026-12-30", who: "KK Mart", credit: false }],
+  "fin-2-mutasi": [{ amount: 48500, cur: "IDR", day: "2026-12-30", who: "Indomaret Sudirman", credit: false }, { amount: 1250000, cur: "IDR", day: "2026-12-29", who: "Toko Contoh Jaya", credit: false }, { amount: 500000, cur: "IDR", day: "2026-12-28", credit: true }],
+  "fin-3-receipt": [{ amount: 11.66, cur: "MYR", day: "2026-12-29", who: "Kedai Contoh" }],
+  "fin-4-paid": [{ amount: 25, cur: "MYR", day: "2026-12-29", who: "Mamak Corner" }],
+  "fin-5-long": Array.from({ length: 24 }, (_, i) => ({ amount: 30.5 - i, cur: "MYR", day: `2026-12-${pad(30 - i)}`, who: `Kedai Nombor ${pad(30 - i).replace(/^0/, "")}` })),
+};
+const { hlAsgReadMany, finReadShot, hlOcrStraight } = await (await import("./pick.mjs")).pick(["hlAsgReadMany", "finReadShot", "hlOcrStraight"]);
 const min = (t) => +t.slice(0, 2) * 60 + +t.slice(3), norm = (s) => String(s).toLowerCase().replace(/\s+/g, "");
 let ok = 0, all = 0, roomsOk = 0, extra = 0;
 for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".png")).sort()) {
   const name = f.replace(".png", ""), t0 = Date.now();
   const pass = async (deg) => { try { const g = JSON.parse(execFileSync("/usr/bin/osascript", ["-l", "JavaScript", tmp, path.join(dir, f), String(deg)], { encoding: "utf8" })); return Array.isArray(g.lines) ? g : null; } catch (e) { return null; } };
   const res = await straight(pass), lines = res.lines;
+  if (wantFin[name]) {
+    const got = finReadShot(hlOcrStraight(lines, +res.W, +res.H), new Date("2026-12-31T22:00:00")), left = [...got];
+    console.log(`\n${name}: ${lines.length} lines read in ${Date.now() - t0} ms, ${got.length} payments`);
+    for (const e of wantFin[name]) {
+      all++;
+      const i = left.findIndex((g) => Object.keys(e).every((q) => norm(g[q]) === norm(e[q])));
+      if (i >= 0) { left.splice(i, 1); ok++; roomsOk++; } else console.log(`  MISS ${JSON.stringify(e)}`);
+    }
+    for (const g of left) { extra++; console.log(`  EXTRA ${JSON.stringify(g)}`); }
+    continue;
+  }
   if (wantAsg[name]) {
-    const got = hlAsgReadMany(lines, new Date("2026-11-05T12:00:00")), used = new Set();
+    const got = hlAsgReadMany(hlOcrStraight(lines, +res.W, +res.H), new Date("2026-11-05T12:00:00")), used = new Set();
     console.log(`\n${name}: ${lines.length} lines read in ${Date.now() - t0} ms, ${got.length} assignments`);
     for (const e of wantAsg[name]) {
       all++;

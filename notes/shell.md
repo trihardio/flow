@@ -28,4 +28,4 @@ What `electron/main.cjs` and `preload.cjs` do for the page, and the only request
 
 ## Since then
 
-- `preload.cjs` also exposes `window.flowHealth`: `phone()`, `ocr(bytes, ext)` (a picture read by the Mac's own text reading, `ocrRead`), `open(target)`, `reveal(target)`, `notify(title, body, id)` / `onDue(fn)`, `dueAI(text)`, `where(file)`; and `window.flowBackup.info()`, `olds()`, `clean(names)` (old exports, see [[notes/data-export-undo]]).
+- `preload.cjs` also exposes `window.flowHealth`: `phone()`, `ocr(bytes, ext)` (a picture read by the Mac's own text reading, `ocrRead`: at a few sizes that vote, tall ones in bands, photos turned upright; [[notes/health]] "The picture readers, all of them"), `open(target)`, `reveal(target)`, `notify(title, body, id)` / `onDue(fn)`, `dueAI(text)`, `where(file)`; and `window.flowBackup.info()`, `olds()`, `clean(names)` (old exports, see [[notes/data-export-undo]]).

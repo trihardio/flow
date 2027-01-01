@@ -4018,71 +4018,131 @@ const QlDate = ({ back, open, onOpen, onPick }) => {
    payment cut off at the picture's foot has no amount line and is left out, as are the clock, the headings and notices.
    His e-wallet's list (19 December 2026) has the shop left of the amount on the same line, an arrow after the amount
    ("RM16.00 >") and the date as a heading over the day's payments. Its "Top-up from …" is his own money moved: left out.
-   A picture with no such line but a "Total" (a receipt) gives that one figure, in the app's currency (cur: null). */
-const FIN_SHOT_AMT = /^(MYR|RM|IDR|Rp|USD|SGD|EUR|GBP|AUD|JPY|THB|US\$|S\$|\$)\.?\s*[-−]?\s*(\d[\d.,]*)\s*(CR|DB|DR)?$/i;
-const FIN_SHOT_AMT2 = /^[-−]?(\d[\d.,]*)\s*(MYR|RM|IDR|USD|SGD|EUR|GBP|AUD|JPY|THB)$/i;
+   A picture with no such line but a "Total" (a receipt) gives that one figure, in the app's currency (cur: null).
+   (1 January 2027, his words: "its genuinely terrible and cannot read that well": half of the common layouts gave nothing)
+   An amount may have a sign before its currency ("-RM12.50", "+Rp25.000": a plus is money in), words before it on the
+   same line (the shop), or no currency but a sign, DB or CR ("25.000,00 DB"); with none of those, a column of bare figures
+   at the right. A receipt with a currency on every line is its Total alone. Balances, limits and a month's total spent are
+   left out. A date may have a time or a weekday with it, be "Today" / "Yesterday", or stand under each shop. */
+const FIN_SHOT_C = "MYR|RM|IDR|Rp|USD|US\\$|SGD|S\\$|EUR|GBP|AUD|JPY|THB|\\$", FIN_SHOT_F = "\\d[\\dOoQlI|]*(?:\\s?[.,]\\s?[\\dOoQlI|]+)*";
+// [words before] [sign] currency [sign] figure [CR / DB] · the currency after the figure · no currency, but a sign on the figure or CR / DB
+const FIN_SHOT_AMT = new RegExp(`^(.*?)([-−–+]?)\\s*(?<![A-Za-z])(${FIN_SHOT_C})\\.?\\s*([-−–+]?)\\s*(${FIN_SHOT_F})\\s*(CR|DB|DR)?$`, "i");
+const FIN_SHOT_AMT2 = new RegExp(`^(.*?)([-−–+]?)\\s*(?<![\\d.,])(${FIN_SHOT_F})\\s*(MYR|RM|IDR|USD|SGD|EUR|GBP|AUD|JPY|THB)\\s*(CR|DB|DR)?$`, "i");
+const FIN_SHOT_AMT3 = /^(.*?)(?<!\S)([-−–+]?)(\d[\d.,]*[.,]\d{2,3})\s*(CR|DB|DR)?$/i;
 const FIN_SHOT_TOPUP = /^top[\s-]*up\s+from\b/i;
+const FIN_SHOT_NOT = /\b(balance|baki|saldo|available|limit|outstanding|minimum|voucher|discount|diskon|diskaun|spent|spending|pengeluaran|pemasukan|money (in|out)|uang (masuk|keluar))\b|^(grand\s*)?total\b/i;
+const FIN_SHOT_TOTAL = /\b(grand\s*total|total|jumlah|amount\s*(due|paid|payable))\b/i, FIN_SHOT_TOTAL_NOT = /sub\s*-?\s*total|qty|item|disc|diskon|diskaun|saving|hemat|tax|sst|gst|ppn|poin|spen[dt]|pengeluaran|pemasukan/i;
+const FIN_SHOT_TILL = /\b(sub\s*-?\s*total|tax|sst|gst|ppn|pb1|service|rounding|pembulatan|change|kembali(an)?|cash|tunai|tendered|delivery fee|ongkir|qty)\b/i;
+const FIN_SHOT_DONE = /^(payment|transaction|transfer|transaksi|pembayaran)?\s*(is\s*)?(successful|success|completed?|approved|berhasil|sukses|berjaya)!?$/i;
+const FIN_SHOT_TO = /^(paid to|pay to|to|merchant|merchant name|recipient|recipient name|transfer to|kepada|penerima|nama penerima|ke|toko)\s*:?$/i;
 const FIN_SHOT_CUR = { rm: "MYR", rp: "IDR", $: "USD", us$: "USD", s$: "SGD" };
 const FIN_SHOT_MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, mei: 4, jun: 5, jul: 6, aug: 7, agu: 7, ags: 7, sep: 8, oct: 9, okt: 9, nov: 10, dec: 11, des: 11 };
+const finShotMon = (w) => HL_MON[w.toLowerCase()] ?? FIN_SHOT_MON[w.toLowerCase()];
 // a figure as a bank writes it: two kinds of mark, the last is the decimal one (1,250,000.00 · 1.250.000,00); one mark
-// once is a decimal unless three digits follow it (29.00 · 2.60, but 25.000 and 25,000 are thousands)
+// is a decimal unless three digits follow it (29.00 · 2.60, but 25.000 and 25,000 are thousands; 500.000.00, its comma misread). A letter the reading
+// took a digit for (RM1O.5O) is that digit
 const finShotNum = (raw) => {
-  const t = String(raw).replace(/[.,]+$/, ""), seps = t.match(/[.,]/g) || [];
+  const t = String(raw).replace(/\s/g, "").replace(/[OoQ]/g, "0").replace(/[lI|]/g, "1").replace(/[.,]+$/, ""), seps = t.match(/[.,]/g) || [];
   if (!seps.length) return +t || 0;
-  const at = Math.max(t.lastIndexOf("."), t.lastIndexOf(",")), dec = new Set(seps).size > 1 || (seps.length === 1 && t.length - 1 - at !== 3);
+  const at = Math.max(t.lastIndexOf("."), t.lastIndexOf(",")), dec = new Set(seps).size > 1 || t.length - 1 - at !== 3;
   const v = dec ? +`${t.slice(0, at).replace(/[.,]/g, "")}.${t.slice(at + 1)}` : +t.replace(/[.,]/g, "");
   return Number.isFinite(v) ? v : 0;
 };
-// "09 Nov 2026" · "9 Nov" · "09/11/2026" as a day's key; a date with no year is this year's, or last year's when that is still to come
+// "09 Nov 2026" · "9 Nov" · "Nov 9, 2026" · "09/11/2026" · "2026-11-09" · "Yesterday", with a weekday or a time or without, as a
+// day's key; a date with no year is this year's, or last year's when that is still to come
 const finShotDay = (text, now) => {
-  const t = String(text).trim();
-  let m = /^(\d{1,2})[\s.-]*([A-Za-z]{3,9})[\s.,-]*(\d{4})?$/.exec(t), d, mo, y;
-  if (m && FIN_SHOT_MON[m[2].slice(0, 3).toLowerCase()] !== undefined) { d = +m[1]; mo = FIN_SHOT_MON[m[2].slice(0, 3).toLowerCase()]; y = m[3]; }
-  else if ((m = /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?$/.exec(t))) { d = +m[1]; mo = +m[2] - 1; y = m[3]; }
+  const t = String(text).replace(/\b\d{1,2}:\d{2}(:\d{2})?\s*([ap]\.?m\b\.?)?|\b\d{1,2}\.\d{2}\s*[ap]m\b|\b(wib|wita|wit|myt)\b|\bat\b|[•·|]/gi, " ")
+    .replace(/\b(mon|tues?|wed|thu(rs?)?|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday|senin|selasa|rabu|kamis|jumat|sabtu|minggu)\b/gi, " ")
+    .replace(/\s+/g, " ").replace(/^[\s,.-]+|[\s,.-]+$/g, "");
+  const back = /^(today|hari ini)$/i.test(t) ? 0 : /^(yesterday|kemarin|semalam)$/i.test(t) ? 1 : -1;
+  if (back >= 0) { const q = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back); return keyOf(q.getFullYear(), q.getMonth(), q.getDate()); }
+  let m, d, mo, y;
+  if ((m = /^(\d{1,2})[\s.-]*([A-Za-z]{3,9})[\s.,-]*(\d{4}|\d{2})?$/.exec(t)) && finShotMon(m[2]) !== undefined) { d = +m[1]; mo = finShotMon(m[2]); y = m[3]; }
+  else if ((m = /^([A-Za-z]{3,9})\.?\s*(\d{1,2})(?:[\s,]+(\d{4}))?$/.exec(t)) && finShotMon(m[1]) !== undefined) { d = +m[2]; mo = finShotMon(m[1]); y = m[3]; }
+  else if ((m = /^(20\d{2})[/-](\d{1,2})[/-](\d{1,2})$/.exec(t))) { d = +m[3]; mo = +m[2] - 1; y = m[1]; }
+  else if ((m = /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}|\d{2}))?$/.exec(t) || /^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})$/.exec(t))) { d = +m[1]; mo = +m[2] - 1; y = m[3]; }
   else return null;
-  const dt = new Date(y ? +y : now.getFullYear(), mo, d);
+  const dt = new Date(y ? (+y < 100 ? 2000 + +y : +y) : now.getFullYear(), mo, d);
   if (dt.getMonth() !== mo || dt.getDate() !== d) return null;
   if (!y && dt - now > 2 * 864e5) dt.setFullYear(dt.getFullYear() - 1);
   return keyOf(dt.getFullYear(), dt.getMonth(), dt.getDate());
 };
 // the shop out of a payment's words: the bank's own words and the card's number go, capitals are calmed (KK Mart BS3)
-const finShotWho = (text) => String(text).replace(/^(DB|KR|CR|DR)\s+/i, "").replace(/\b(INTERCHANGE|TRN|TRX|MASTERCARD|VISA|DBT|DEBIT|DEBET|KARTU)\b/gi, " ")
-  .replace(/\b\d{4}[\s*xX•·-]{2,}\d{2,4}\b|\b\d{8,}\b(\/\w{1,3})?/g, " ").replace(/\s{2,}/g, " ").trim().slice(0, 60).split(" ").filter(Boolean)
+const finShotWho = (text) => String(text).replace(/^\d{1,2}[/-]\d{1,2}([/-]\d{2,4})?\s+/, "").replace(/^(DB|KR|CR|DR)\s+/i, "").replace(/\b(INTERCHANGE|TRN|TRX|MASTERCARD|VISA|DBT|DEBIT|DEBET|KARTU)\b/gi, " ")
+  .replace(/\b\d{4}[\s*xX•·-]{2,}\d{2,4}\b|\b\d{8,}\b(\/\w{1,3})?/g, " ").replace(/^[\s\-−–:•·]+|[\s\-−–:•·]+$/g, "").replace(/\s{2,}/g, " ").trim().slice(0, 60).split(" ").filter(Boolean)
   .map((w) => (/\d/.test(w) || w.length <= 2 ? w.toUpperCase() : w.split("-").map((q) => q.charAt(0).toUpperCase() + q.slice(1).toLowerCase()).join("-"))).join(" ");
+// a figure with no currency is the app's (null), unless it is written as only rupiah are (25.000 · 1.250.000,00)
+const finShotRp = (f) => (/^\d{1,3}(\.\d{3})+([.,]\d{2})?$/.test(f) ? "IDR" : null);
+// an amount out of one line: { v, cur, sign, credit, pre (the words before it) }, or null
+const finShotAmt = (t) => {
+  let m = FIN_SHOT_AMT.exec(t), q = m && { pre: m[1], sign: m[2] || m[4], f: m[5], c: m[3], mark: m[6] };
+  if (!q && (m = FIN_SHOT_AMT2.exec(t))) q = { pre: m[1], sign: m[2], f: m[3], c: m[4], mark: m[5] };
+  if (!q && (m = FIN_SHOT_AMT3.exec(t)) && (m[2] || m[4])) q = { pre: m[1], sign: m[2], f: m[3], c: "", mark: m[4] };
+  const v = q ? finShotNum(q.f) : 0, c = q ? q.c.toLowerCase() : "";
+  return v > 0 ? { v, cur: c ? FIN_SHOT_CUR[c] || c.toUpperCase() : finShotRp(q.f), sign: q.sign, credit: q.sign === "+" || /^cr$/i.test(q.mark || ""), pre: q.pre.trim() } : null;
+};
 // lines: what the Mac's reading gives ({ t, x, y, w, h }, as shares of the picture). → [{ amount, cur, day, pend, who, credit }], top to bottom
 const finReadShot = (lines, now = new Date()) => {
   const ls = (lines || []).map((o) => ({ ...o, t: String(o.t || "").replace(/[\s>›]+$/, "").trim() })).filter((o) => o.t).sort((a, b) => a.y - b.y);
-  const amts = [];
-  for (const o of ls) {
-    const m = FIN_SHOT_AMT.exec(o.t), m2 = m ? null : FIN_SHOT_AMT2.exec(o.t);
-    if (!m && !m2) continue;
-    const v = finShotNum(m ? m[2] : m2[1]), c = (m ? m[1] : m2[2]).toLowerCase();
-    if (v > 0) amts.push({ o, v, cur: FIN_SHOT_CUR[c] || c.toUpperCase(), credit: !!(m && /^cr$/i.test(m[3] || "")) });
+  const midOf = (o) => o.y + o.h / 2, level = (o, p, k = 0.6) => Math.abs(midOf(o) - midOf(p)) < Math.max(o.h, p.h) * k, words2 = (o) => /[a-z]{2}/i.test(o.t);
+  let amts = ls.map((o) => ({ o, ...finShotAmt(o.t) })).filter((a) => a.v);
+  // a receipt: the figure beside (in, or just under) its last "Total", "Grand total" first
+  const tot = ls.filter((o) => FIN_SHOT_TOTAL.test(o.t) && !FIN_SHOT_TOTAL_NOT.test(o.t)), dates = ls.filter((o) => finShotDay(o.t, now));
+  const figure = (line) => {
+    const row = [line, ...ls.filter((o) => o !== line && o.x > line.x && level(o, line))].sort((a, b) => b.x - a.x);
+    const under = ls.filter((o) => o.y > line.y + line.h * 0.5 && o.y < line.y + line.h * 2.5 && o.x < line.x + line.w && o.x + o.w > line.x);
+    for (const o of [...row, ...under]) {
+      const a = finShotAmt(o.t), m = a ? null : /(\d[\d.,]*)\D*$/.exec(o.t), v = a ? a.v : m ? finShotNum(m[1]) : 0;
+      if (v > 0) return { v, cur: a ? a.cur : null };
+    }
+    return null;
+  };
+  const receipt = () => {
+    for (const o of [...tot.filter((q) => /grand/i.test(q.t)).reverse(), ...tot.slice().reverse()]) {
+      const f = figure(o), shop = f && ls.find((q) => q.y < Math.min(0.3, o.y) && (q.t.match(/[a-z]/gi) || []).length >= 3 && !finShotAmt(q.t) && !finShotDay(q.t, now) && !/receipt|invoice|struk|resit|order|welcome|selamat|\btel\b|\d{4,}/i.test(q.t));
+      if (f) return [{ amount: f.v, cur: f.cur, day: dates.length ? finShotDay(dates[0].t, now) : null, pend: false, who: shop ? finShotWho(shop.t) : "", credit: false }];
+    }
+    return [];
+  };
+  if (tot.length && ls.some((o) => FIN_SHOT_TILL.test(o.t)) && amts.filter((a) => a.sign).length < 2) { const r = receipt(); if (r.length) return r; }
+  if (!amts.length) {
+    const r = receipt();
+    if (r.length) return r;
+    // no currency and no sign anywhere: two figures or more ending at the same place on the right, words at their left
+    const bare = ls.filter((o) => /^\d[\d.,]*[.,]\d{2,3}$/.test(o.t) && !finShotDay(o.t, now) && ls.some((q) => q.x + q.w < o.x && level(q, o, 1.2) && words2(q)));
+    amts = bare.filter((o) => o.x + o.w > 0.6 && bare.some((q) => q !== o && Math.abs(q.x + q.w - o.x - o.w) < 0.02)).map((o) => ({ o, v: finShotNum(o.t), cur: finShotRp(o.t), sign: "", credit: false, pre: "" })).filter((a) => a.v > 0);
   }
-  const heads = ls.filter((o) => finShotDay(o.t, now));       // a date on a line of its own: the payments under it are that day's
+  // a running balance beside each payment ("12.50  1,250.00" under "Balance"): the figure under that heading is not a payment
+  const bal = ls.find((o) => /^((running|closing)\s+)?(balance|baki|saldo)\b(\s*\(.*\))?$/i.test(o.t));
+  if (bal && amts.filter((a) => amts.some((b) => b !== a && level(a.o, b.o))).length >= 4) amts = amts.filter((a) => a.o.y < bal.y || a.o.x > bal.x + bal.w || a.o.x + a.o.w < bal.x);
+  const isAmt = new Set(amts.map((a) => a.o)), plain = (o) => !isAmt.has(o) && words2(o) && !/^pend(ing)?$/i.test(o.t) && finShotMon(o.t) === undefined && !finShotDay(o.t, now) && !FIN_SHOT_DONE.test(o.t);
+  // a date on a line of its own: a heading over its payments, or, when nothing stands over the first payment and each has one
+  // close under its shop, that payment's own
+  const under = amts.map((a, i) => dates.find((d) => d.y > a.o.y - a.o.h * 0.5 && d.y < a.o.y + a.o.h * 2.2 && !(amts[i + 1] && midOf(d) > midOf(amts[i + 1].o) - a.o.h)));
+  const own = amts.length > 0 && !dates.some((d) => d.y + d.h <= amts[0].o.y + amts[0].o.h * 0.3) && under.filter(Boolean).length >= amts.length * 0.8;
   const out = amts.map((a, i) => {
     const prev = amts[i - 1], top = Math.max(prev ? prev.o.y + prev.o.h * 0.5 : 0, a.o.y - a.o.h * 5.5);
-    const words = ls.filter((o) => o !== a.o && o.y >= top && o.y < a.o.y - a.o.h * 0.3 && o.x >= a.o.x - 0.03 && !FIN_SHOT_AMT.test(o.t));
+    const words = ls.filter((o) => plain(o) && o.y >= top && o.y < a.o.y - a.o.h * 0.3 && o.x >= a.o.x - 0.03);
     const y0 = (words.length ? words[0].y : a.o.y - a.o.h) - a.o.h * 0.3, y1 = a.o.y + a.o.h * 1.3;
-    const side = ls.filter((o) => o.x + o.w < a.o.x && o.y + o.h / 2 >= y0 && o.y + o.h / 2 <= y1).map((o) => o.t).join(" ");
-    // words on the amount's own line, left of it, are the shop (a date's or PEND is not); else it stands over the amount
-    const mid = a.o.y + a.o.h / 2, beside = ls.filter((o) => o.x + o.w < a.o.x && Math.abs(o.y + o.h / 2 - mid) < a.o.h * 0.6 && /[a-z]{2}/i.test(o.t)
-      && !/^pend(ing)?$/i.test(o.t) && FIN_SHOT_MON[o.t.toLowerCase()] === undefined && !finShotDay(o.t, now)).sort((p, q) => p.x - q.x);
-    const text = (beside.length ? beside : words).map((o) => o.t).join(" "), pend = /\bpend(ing)?\b/i.test(side);
-    if (FIN_SHOT_TOPUP.test(text)) return null;
-    const head = heads.filter((o) => o.y < a.o.y).pop();
-    return { amount: a.v, cur: a.cur, day: pend ? null : finShotDay(side, now) || (head ? finShotDay(head.t, now) : null), pend, who: finShotWho(text),
-             credit: a.credit || /^(KR|CR|CREDIT|KREDIT)\b/i.test(text) };
+    const left = ls.filter((o) => o.x + o.w < a.o.x && midOf(o) >= y0 && midOf(o) <= y1), side = left.map((o) => o.t).join(" ");
+    // words on the amount's own line, left of it or in it, are the shop; else what stands over the amount; else the first of
+    // the lines at its left (a shop over its date, the amount at the middle of the two)
+    const beside = ls.filter((o) => plain(o) && o.x + o.w < a.o.x && Math.abs(midOf(o) - midOf(a.o)) < a.o.h * 0.6)
+      .filter((o, k, l) => level(o, l[0])).sort((p, q) => p.x - q.x);      // (a small second line under the shop, "DuitNow QR · 14:02", is not its name)
+    const loose = ls.filter((o) => plain(o) && o.x + o.w < a.o.x && Math.abs(midOf(o) - midOf(a.o)) < a.o.h * 1.8).slice(0, 1);
+    const text = a.pre && /[a-z]{2}/i.test(a.pre) ? a.pre : (beside.length ? beside : words.length ? words : loose).map((o) => o.t).join(" "), pend = /\bpend(ing)?\b/i.test(side);
+    const over = ls.filter((o) => plain(o) && o.y < a.o.y && a.o.y - o.y - o.h < a.o.h * 1.5 && o.x < a.o.x + a.o.w && o.x + o.w > a.o.x).pop();
+    if (FIN_SHOT_TOPUP.test(text) || (!a.sign && (FIN_SHOT_NOT.test(text) || (!text && over && FIN_SHOT_NOT.test(over.t))))) return null;
+    const head = dates.filter((o) => o.y < a.o.y).pop(), near = left.find((o) => midOf(o) < midOf(a.o) + a.o.h * 0.6 && finShotDay(o.t, now)), pre = /^\d{1,2}[/-]\d{1,2}([/-]\d{2,4})?(?=\s)/.exec(a.pre || text);
+    const day = own ? under[i] && finShotDay(under[i].t, now) : finShotDay(side, now) || (near && finShotDay(near.t, now))
+      || (pre && finShotDay(pre[0], now)) || (head ? finShotDay(head.t, now) : null);
+    return { amount: a.v, cur: a.cur, day: pend ? null : day || null, pend, who: finShotWho(text), credit: a.credit || (!/^[-−–]$/.test(a.sign) && /^(KR|CR|CREDIT|KREDIT)\b|\b(refund|cashback|reversal)\b/i.test(text)) };
   }).filter(Boolean);
-  if (amts.length) return out;
-  // a receipt: the figure beside (or in) its last "Total", "Grand total" first
-  const tot = ls.filter((o) => /\b(grand\s*total|total|jumlah|amount\s*due)\b/i.test(o.t) && !/sub\s*-?\s*total|qty|item/i.test(o.t));
-  const line = tot.filter((o) => /grand/i.test(o.t)).pop() || tot.pop();
-  if (!line) return out;
-  const mid = line.y + line.h / 2, row = [line, ...ls.filter((o) => o !== line && o.x > line.x && Math.abs(o.y + o.h / 2 - mid) < line.h * 0.6)].sort((a, b) => b.x - a.x);
-  for (const o of row) {
-    const m = /(\d[\d.,]*)\D*$/.exec(o.t), v = m ? finShotNum(m[1]) : 0;
-    if (v > 0) { out.push({ amount: v, cur: null, day: null, pend: false, who: "", credit: false }); break; }
+  // one payment alone (the screen after paying): who it went to beside "Paid to", and the date anywhere on it
+  if (out.length === 1 && amts.length === 1) {
+    const to = ls.find((o) => FIN_SHOT_TO.test(o.t)), val = to && (ls.find((o) => o !== to && o.x > to.x && level(o, to) && words2(o)) || ls.find((o) => o.y > to.y + to.h * 0.5 && o.y < to.y + to.h * 2.5 && Math.abs(o.x - to.x) < 0.1 && words2(o)));
+    if (val) out[0].who = finShotWho(val.t);
+    if (!out[0].day && !out[0].pend) { const d = ls.map((o) => finShotDay(o.t, now)).find(Boolean); if (d) out[0].day = d; }
   }
   return out;
 };
@@ -10585,7 +10645,7 @@ const DG_W = {
   fplan:   { fin: true, name: "Time plan", icon: "schedule", hue: "#a9d4ff", sizes: ["s", "m", "l"], desc: "Type your plan as one line and see when you will be done, or arrive." },
   // Health (25 October 2026)
   hproj:   { hl: true, name: "Project", icon: "flag", hue: "#4fe0a0", sizes: ["s", "m", "l", "xl"], desc: "What you are becoming: your project over a moving picture, with how far in you are and its goals to tick." },
-  hquote:  { hl: true, name: "Quotes", icon: "format_quote", hue: "#ffb085", sizes: ["s", "m", "l"], desc: "A line to get you going, over a road that never stops. Your own lines come first, and it changes by itself." },
+  hquote:  { hl: true, name: "Quotes", icon: "format_quote", hue: "#ffb085", sizes: ["s", "m", "l"], desc: "A new line every day, on a moving picture that fits its words. Every third day is one of your own." },
   hscore:  { hl: true, name: "Day score", icon: "speed", hue: "#5ee3a9", sizes: ["s", "m", "l"], desc: "Your day out of 100: your steps, moving and to-dos, with the last seven days." },
   hrings:  { hl: true, name: "Rings", icon: "track_changes", hue: "#ff8a4c", sizes: ["s", "m", "l"], desc: "Steps, move and to-dos as Apple's three rings, the day's score in the middle, with the last seven days." },
   hsteps:  { hl: true, name: "Steps", icon: "directions_walk", hue: "#2fd08a", sizes: ["s", "m", "l"], desc: "Today's steps against your goal, and the last two weeks." },
@@ -10971,6 +11031,23 @@ const dgDate = (n) => { const t = dayOf(n); return `${t.d} ${MONTHS_SHORT[t.m]}`
 const dgKeyDate = (k) => { const [, m, d] = k.split("-").map(Number); return `${d} ${MONTHS_SHORT[m - 1]}`; };
 const dgTone = (v) => (v > 0 ? "#5ee3a9" : v < 0 ? "#ff8d97" : "#c7cdd2");
 const dgNext = (list, v) => list[(list.indexOf(v) + 1) % list.length];
+// a month's daily limit: the rule's (its own month's, else the every-month one), else the one typed, else the default. `incomes` spread
+const finLimits = ({ incomes, limits, spendRule, ruleByMonth }) => {
+  const ruleOwn = (y, m) => { const mk = monthKeyOf(y, m), r = ruleByMonth[mk]; return mk in ruleByMonth && !(r && r.test && spendRule); };
+  const ruleFor = (y, m) => (ruleOwn(y, m) ? ruleByMonth[monthKeyOf(y, m)] || null
+    : spendRule && monthKeyOf(y, m) >= (spendRule.since || RULE_FIRST) ? spendRule : null);     // (the every-month rule from its month on)
+  // the month's income (else the month before's), and what a rule splits: the amount it was given (pocket money), else that
+  const incomeBase = (y, m) => {
+    const sum = (mk) => (incomes[mk] || []).reduce((a, x) => a + x.amount, 0), own = sum(monthKeyOf(y, m));
+    if (own > 0) return { v: own, from: "this" };
+    const p = new Date(y, m - 1, 1), before = sum(monthKeyOf(p.getFullYear(), p.getMonth()));
+    return before > 0 ? { v: before, from: "last" } : { v: 0, from: null };
+  };
+  const ruleBase = (y, m) => { const r = ruleFor(y, m); return r && r.amount > 0 ? { v: r.amount, from: "set" } : incomeBase(y, m); };
+  const ruleLimitOf = (y, m) => ruleDaily(ruleFor(y, m), ruleBase(y, m).v, new Date(y, m + 1, 0).getDate());
+  const limitOf = (y, m) => ruleLimitOf(y, m) ?? (limits[monthKeyOf(y, m)] || DEFAULT_LIMIT);
+  return { ruleOwn, ruleFor, incomeBase, ruleBase, ruleLimitOf, limitOf };
+};
 const DG_COIN_HUE = { BTC: "#f7b267", ETH: "#a9b6ff", SOL: "#c9a6ff", BNB: "#f1d36e", XRP: "#9fcdf2", DOGE: "#e9d08f", XAUUSD: "#f0d88a", XAGUSD: "#c9d1da" };
 const DG_HUES = ["#c3a8ff", "#8fe2b6", "#ffa497", "#8ec8f8", "#c5ea8a", "#a6b3ff", "#f0d88a", "#ffa3bd", "#84dcd4", "#ffc07e", "#eba6e6"];
 const dgHue = (name) => DG_COIN_HUE[name] || DG_HUES[[...String(name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % DG_HUES.length];
@@ -12859,11 +12936,11 @@ const hlScoreSay = (s) => (s >= 85 ? "A strong day" : s >= 60 ? "A good day" : s
 const hlScoreHue = (s) => (s >= 85 ? "#5ee3a9" : s >= 60 ? "#a5e07c" : s >= 30 ? "#f0d88a" : "#ffa497");
 const HL_DOW1 = "MTWTFSS";
 // what Health's widgets read, worked out once per change of its data (the score of today, the latest weight)
-const useHlDashCtx = ({ h, todayKey, api, loaded }) => useMemo(() => {
+const useHlDashCtx = ({ h, todayKey, api, loaded, ox }) => useMemo(() => {
   const today = dgToday(todayKey), n = (v) => hlFmt(Math.abs(v));
-  return { M: HL_M, market: "health", h, api, ready: loaded, today, todayKey, tn: dayNo(today.y, today.m, today.d),
+  return { M: HL_M, market: "health", h, ox, api, ready: loaded, today, todayKey, tn: dayNo(today.y, today.m, today.d),
            f: { abs: n, money: n, absLive: n, live: n }, score: hlScore(h, todayKey), kg: hlWeightOn(h, todayKey) };
-}, [h, todayKey, api, loaded]);
+}, [h, todayKey, api, loaded, ox]);
 
 // a ring of a share of 100, round ended, in its colour
 const DgArc = ({ s, hue }) => {
@@ -13444,6 +13521,287 @@ const HL_QUOTES = [
   ["Do. Or do not. There is no try.", "Yoda", "The Empire Strikes Back, 1980", "space"],
   ["Fall seven times, stand up eight.", "Japanese proverb", "nana korobi ya oki", "ring"],
   ["I came, I saw, I conquered.", "Julius Caesar", "in Suetonius and Plutarch", "win"],
+  // from here on out of books old enough to be anybody's, each compared word for word with the book's own text (Project
+  // Gutenberg, 31 December 2026)
+  ["Everything has two handles: one by which it may be borne, another by which it cannot.", "Epictetus", "The Enchiridion", "castle"],
+  ["If you would improve, be content to be thought foolish and dull with regard to externals.", "Epictetus", "The Enchiridion", "snow"],
+  ["Demand not that events should happen as you wish; but wish them to happen as they do happen.", "Epictetus", "The Enchiridion", "sail"],
+  ["When you do anything from a clear judgment that it ought to be done, never shrink from being seen to do it.", "Epictetus", "The Enchiridion", "win"],
+  ["Every habit and faculty is maintained and increased by the corresponding actions.", "Epictetus", "Discourses", "gym"],
+  ["Resolve to perform what you ought; perform without fail what you resolve.", "Benjamin Franklin", "Autobiography", "gym"],
+  ["Lose no time; be always employ'd in something useful; cut off all unnecessary actions.", "Benjamin Franklin", "Autobiography", "race"],
+  ["Human felicity is produced not so much by great pieces of good fortune that seldom happen, as by little advantages that occur every day.", "Benjamin Franklin", "Autobiography", "bloom"],
+  ["Be not disturbed at trifles, or at accidents common or unavoidable.", "Benjamin Franklin", "Autobiography", "snow"],
+  ["The universe is transformation: life is opinion.", "Marcus Aurelius", "Meditations", "space"],
+  ["The soul is dyed by the thoughts.", "Marcus Aurelius", "Meditations", "forest"],
+  ["Look within. Within is the fountain of good.", "Marcus Aurelius", "Meditations", "forest"],
+  ["The art of life is more like the wrestler's art than the dancer's.", "Marcus Aurelius", "Meditations", "ring"],
+  ["Be like the promontory against which the waves continually break.", "Marcus Aurelius", "Meditations", "beacon"],
+  ["Loss is nothing else than change.", "Marcus Aurelius", "Meditations", "autumn"],
+  ["Receive wealth or prosperity without arrogance; and be ready to let it go.", "Marcus Aurelius", "Meditations", "city"],
+  ["If it is not right, do not do it: if it is not true, do not say it.", "Marcus Aurelius", "Meditations", "temple"],
+  ["Nothing happens to any man which he is not formed by nature to bear.", "Marcus Aurelius", "Meditations", "storm"],
+  ["The best way of avenging thyself is not to become like the wrong doer.", "Marcus Aurelius", "Meditations", "castle"],
+  ["Do not act as if thou wert going to live ten thousand years.", "Marcus Aurelius", "Meditations", "autumn"],
+  ["No tree which the wind does not often blow against is firm and strong.", "Seneca", "Minor Dialogues", "storm"],
+  ["We do not have a very short time assigned to us, but we lose a great deal of it.", "Seneca", "Minor Dialogues", "race"],
+  ["Only that day dawns to which we are awake.", "Henry David Thoreau", "Walden, 1854", "run"],
+  ["If you have built castles in the air, your work need not be lost; that is where they should be. Now put the foundations under them.", "Henry David Thoreau", "Walden, 1854", "castle"],
+  ["However mean your life is, meet it and live it; do not shun it and call it hard names.", "Henry David Thoreau", "Walden, 1854", "storm"],
+  ["The sun is but a morning star.", "Henry David Thoreau", "Walden, 1854", "desert"],
+  ["Things do not change; we change.", "Henry David Thoreau", "Walden, 1854", "autumn"],
+  ["Time is but the stream I go a-fishing in.", "Henry David Thoreau", "Walden, 1854", "sea"],
+  ["I went to the woods because I wished to live deliberately.", "Henry David Thoreau", "Walden, 1854", "forest"],
+  ["In the long run men hit only what they aim at.", "Henry David Thoreau", "Walden, 1854", "ring"],
+  ["As if you could kill time without injuring eternity.", "Henry David Thoreau", "Walden, 1854", "space"],
+  ["A man is rich in proportion to the number of things which he can afford to let alone.", "Henry David Thoreau", "Walden, 1854", "city"],
+  ["Rather than love, than money, than fame, give me truth.", "Henry David Thoreau", "Walden, 1854", "temple"],
+  ["To be awake is to be alive.", "Henry David Thoreau", "Walden, 1854", "run"],
+  ["I never found the companion that was so companionable as solitude.", "Henry David Thoreau", "Walden, 1854", "forest"],
+  ["What a man thinks of himself, that it is which determines, or rather indicates, his fate.", "Henry David Thoreau", "Walden, 1854", "peaks"],
+  ["Our life is frittered away by detail.", "Henry David Thoreau", "Walden, 1854", "autumn"],
+  ["Simplicity, simplicity, simplicity!", "Henry David Thoreau", "Walden, 1854", "snow"],
+  ["The sleeping fox catches no poultry.", "Benjamin Franklin", "The Way to Wealth, 1758", "forest"],
+  ["He that riseth late must trot all day.", "Benjamin Franklin", "The Way to Wealth, 1758", "run"],
+  ["Sloth makes all things difficult, but industry all easy.", "Benjamin Franklin", "The Way to Wealth, 1758", "gym"],
+  ["Lost time is never found again.", "Benjamin Franklin", "The Way to Wealth, 1758", "race"],
+  ["Early to bed, and early to rise, makes a man healthy, wealthy, and wise.", "Benjamin Franklin", "The Way to Wealth, 1758", "run"],
+  ["There are no gains without pains.", "Benjamin Franklin", "The Way to Wealth, 1758", "gym"],
+  ["Diligence is the mother of good luck.", "Benjamin Franklin", "The Way to Wealth, 1758", "road"],
+  ["One to-day is worth two to-morrows.", "Benjamin Franklin", "The Way to Wealth, 1758", "race"],
+  ["The cat in gloves catches no mice.", "Benjamin Franklin", "The Way to Wealth, 1758", "ring"],
+  ["Constant dropping wears away stones.", "Benjamin Franklin", "The Way to Wealth, 1758", "sea"],
+  ["Since thou art not sure of a minute, throw not away an hour.", "Benjamin Franklin", "The Way to Wealth, 1758", "race"],
+  ["If you would have your business done, go; if not, send.", "Benjamin Franklin", "The Way to Wealth, 1758", "road"],
+  ["If you would know the value of money, go and try to borrow some.", "Benjamin Franklin", "The Way to Wealth, 1758", "city"],
+  ["Think of saving, as well as of getting.", "Benjamin Franklin", "The Way to Wealth, 1758", "chart"],
+  ["Pride that dines on vanity, sups on contempt.", "Benjamin Franklin", "The Way to Wealth, 1758", "castle"],
+  ["Experience keeps a dear school, but fools will learn in no other.", "Benjamin Franklin", "The Way to Wealth, 1758", "chart"],
+  ["He that lives upon hope will die fasting.", "Benjamin Franklin", "The Way to Wealth, 1758", "fire"],
+  ["Keep thy shop, and thy shop will keep thee.", "Benjamin Franklin", "The Way to Wealth, 1758", "city"],
+  ["When the well is dry, they know the worth of water.", "Benjamin Franklin", "The Way to Wealth, 1758", "desert"],
+  ["The first wealth is health.", "Ralph Waldo Emerson", "The Conduct of Life, 1860", "run"],
+  ["Money often costs too much.", "Ralph Waldo Emerson", "The Conduct of Life, 1860", "city"],
+  ["Concentration is the secret of strength in politics, in war, in trade.", "Ralph Waldo Emerson", "The Conduct of Life, 1860", "ring"],
+  ["The one prudence in life is concentration; the one evil is dissipation.", "Ralph Waldo Emerson", "The Conduct of Life, 1860", "chart"],
+  ["Trust thyself: every heart vibrates to that iron string.", "Ralph Waldo Emerson", "Essays, 1841", "fire"],
+  ["Whoso would be a man must be a nonconformist.", "Ralph Waldo Emerson", "Essays, 1841", "peaks"],
+  ["To be great is to be misunderstood.", "Ralph Waldo Emerson", "Essays, 1841", "peaks"],
+  ["Nothing can bring you peace but yourself.", "Ralph Waldo Emerson", "Essays, 1841", "snow"],
+  ["Nothing is at last sacred but the integrity of your own mind.", "Ralph Waldo Emerson", "Essays, 1841", "temple"],
+  ["Insist on yourself; never imitate.", "Ralph Waldo Emerson", "Essays, 1841", "balloon"],
+  ["What I must do is all that concerns me, not what the people think.", "Ralph Waldo Emerson", "Essays, 1841", "road"],
+  ["For every thing you have missed, you have gained something else.", "Ralph Waldo Emerson", "Essays, 1841", "autumn"],
+  ["Do the thing, and you shall have the power.", "Ralph Waldo Emerson", "Essays, 1841", "gym"],
+  ["The creation of a thousand forests is in one acorn.", "Ralph Waldo Emerson", "Essays, 1841", "forest"],
+  ["The force of character is cumulative.", "Ralph Waldo Emerson", "Essays, 1841", "gym"],
+  ["In skating over thin ice, our safety is in our speed.", "Ralph Waldo Emerson", "Essays, 1841", "snow"],
+  ["God will not have his work made manifest by cowards.", "Ralph Waldo Emerson", "Essays, 1841", "castle"],
+  ["Always do what you are afraid to do.", "Ralph Waldo Emerson", "Essays, 1841", "balloon"],
+  ["Self-trust is the essence of heroism.", "Ralph Waldo Emerson", "Essays, 1841", "castle"],
+  ["The only way to have a friend is to be one.", "Ralph Waldo Emerson", "Essays, 1841", "camp"],
+  ["People wish to be settled; only as far as they are unsettled is there any hope for them.", "Ralph Waldo Emerson", "Essays, 1841", "road"],
+  ["The years teach much which the days never know.", "Ralph Waldo Emerson", "Essays, 1844", "autumn"],
+  ["We live amid surfaces, and the true art of life is to skate well on them.", "Ralph Waldo Emerson", "Essays, 1844", "snow"],
+  ["To fill the hour, that is happiness.", "Ralph Waldo Emerson", "Essays, 1844", "run"],
+  ["The reward of a thing well done, is to have done it.", "Ralph Waldo Emerson", "Essays, 1844", "win"],
+  ["If you know the enemy and know yourself, you need not fear the result of a hundred battles.", "Sun Tzu", "The Art of War, tr. Giles", "castle"],
+  ["Supreme excellence consists in breaking the enemy's resistance without fighting.", "Sun Tzu", "The Art of War, tr. Giles", "castle"],
+  ["Let your plans be dark and impenetrable as night, and when you move, fall like a thunderbolt.", "Sun Tzu", "The Art of War, tr. Giles", "storm"],
+  ["He will win who knows when to fight and when not to fight.", "Sun Tzu", "The Art of War, tr. Giles", "ring"],
+  ["The quality of decision is like the well-timed swoop of a falcon.", "Sun Tzu", "The Art of War, tr. Giles", "peaks"],
+  ["Water shapes its course according to the nature of the ground over which it flows.", "Sun Tzu", "The Art of War, tr. Giles", "sea"],
+  ["Rapidity is the essence of war.", "Sun Tzu", "The Art of War, tr. Giles", "race"],
+  ["Do not repeat the tactics which have gained you one victory.", "Sun Tzu", "The Art of War, tr. Giles", "chart"],
+  ["The market does not beat them. They beat themselves, because though they have brains they cannot sit tight.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "chart"],
+  ["Men who can both be right and sit tight are uncommon.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "chart"],
+  ["There is only one side to the stock market; and it is not the bull side or the bear side, but the right side.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "chart"],
+  ["The speculator's chief enemies are always boring from within.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "castle"],
+  ["A loss never bothers me after I take it.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "snow"],
+  ["Nobody can catch all the fluctuations.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "sea"],
+  ["Always sell what shows you a loss and keep what shows you a profit.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "chart"],
+  ["Of all speculative blunders there are few greater than trying to average a losing game.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "chart"],
+  ["A man must believe in himself and his judgment if he expects to make a living at this game.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "win"],
+  ["There is nothing new in Wall Street.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "chart"],
+  ["The big money was not in the individual fluctuations but in the main movements.", "Edwin Lefèvre", "Reminiscences of a Stock Operator, 1923", "sea"],
+  ["The superior man is modest in his speech, but exceeds in his actions.", "Confucius", "Analects, tr. Legge", "temple"],
+  ["When you have faults, do not fear to abandon them.", "Confucius", "Analects, tr. Legge", "gym"],
+  ["To see what is right and not to do it is want of courage.", "Confucius", "Analects, tr. Legge", "castle"],
+  ["When the year becomes cold, then we know how the pine and the cypress are the last to lose their leaves.", "Confucius", "Analects, tr. Legge", "snow"],
+  ["The commander of the forces of a large state may be carried off, but the will of even a common man cannot be taken from him.", "Confucius", "Analects, tr. Legge", "castle"],
+  ["If a man take no thought about what is distant, he will find sorrow near at hand.", "Confucius", "Analects, tr. Legge", "beacon"],
+  ["Learning without thought is labour lost; thought without learning is perilous.", "Confucius", "Analects, tr. Legge", "temple"],
+  ["The cautious seldom err.", "Confucius", "Analects, tr. Legge", "chart"],
+  ["What the superior man seeks, is in himself. What the mean man seeks, is in others.", "Confucius", "Analects, tr. Legge", "road"],
+  ["The tree which fills the arms grew from the tiniest sprout.", "Laozi", "Tao Te Ching, tr. Legge", "forest"],
+  ["He who knows other men is discerning; he who knows himself is intelligent.", "Laozi", "Tao Te Ching, tr. Legge", "temple"],
+  ["He who is satisfied with his lot is rich.", "Laozi", "Tao Te Ching, tr. Legge", "bloom"],
+  ["The highest excellence is like that of water.", "Laozi", "Tao Te Ching, tr. Legge", "sea"],
+  ["When gold and jade fill the hall, their possessor cannot keep them safe.", "Laozi", "Tao Te Ching, tr. Legge", "city"],
+  ["A violent wind does not last for a whole morning; a sudden rain does not last for the whole day.", "Laozi", "Tao Te Ching, tr. Legge", "storm"],
+  ["Gravity is the root of lightness; stillness, the ruler of movement.", "Laozi", "Tao Te Ching, tr. Legge", "temple"],
+  ["Cowards die many times before their deaths; the valiant never taste of death but once.", "William Shakespeare", "Julius Caesar", "castle"],
+  ["There is a tide in the affairs of men, which, taken at the flood, leads on to fortune.", "William Shakespeare", "Julius Caesar", "sail"],
+  ["The fault, dear Brutus, is not in our stars, but in ourselves.", "William Shakespeare", "Julius Caesar", "space"],
+  ["Men at some time are masters of their fates.", "William Shakespeare", "Julius Caesar", "castle"],
+  ["Better three hours too soon than a minute too late.", "William Shakespeare", "The Merry Wives of Windsor", "race"],
+  ["Sweet are the uses of adversity.", "William Shakespeare", "As You Like It", "storm"],
+  ["What's done is done.", "William Shakespeare", "Macbeth", "snow"],
+  ["Screw your courage to the sticking-place, and we'll not fail.", "William Shakespeare", "Macbeth", "ring"],
+  ["Come what come may, time and the hour runs through the roughest day.", "William Shakespeare", "Macbeth", "storm"],
+  ["This above all: to thine own self be true.", "William Shakespeare", "Hamlet", "temple"],
+  ["There is nothing either good or bad but thinking makes it so.", "William Shakespeare", "Hamlet", "space"],
+  ["The readiness is all.", "William Shakespeare", "Hamlet", "ring"],
+  ["Uneasy lies the head that wears a crown.", "William Shakespeare", "Henry IV, Part 2", "castle"],
+  ["Once more unto the breach, dear friends, once more.", "William Shakespeare", "Henry V", "castle"],
+  ["All things are ready, if our minds be so.", "William Shakespeare", "Henry V", "ring"],
+  ["Talkers are no good doers.", "William Shakespeare", "Richard III", "gym"],
+  ["I wasted time, and now doth time waste me.", "William Shakespeare", "Richard II", "race"],
+  ["Be great in act, as you have been in thought.", "William Shakespeare", "King John", "win"],
+  ["Things won are done; joy's soul lies in the doing.", "William Shakespeare", "Troilus and Cressida", "win"],
+  ["The sea being smooth, how many shallow bauble boats dare sail upon her patient breast.", "William Shakespeare", "Troilus and Cressida", "sail"],
+  ["How poor are they that have not patience! What wound did ever heal but by degrees?", "William Shakespeare", "Othello", "bloom"],
+  ["Wisely and slow; they stumble that run fast.", "William Shakespeare", "Romeo and Juliet", "road"],
+  ["Nothing will come of nothing.", "William Shakespeare", "King Lear", "chart"],
+  ["Have more than thou showest, speak less than thou knowest.", "William Shakespeare", "King Lear", "chart"],
+  ["Ripeness is all.", "William Shakespeare", "King Lear", "autumn"],
+  ["True nobility is exempt from fear.", "William Shakespeare", "Henry VI, Part 2", "castle"],
+  ["Action is eloquence.", "William Shakespeare", "Coriolanus", "ring"],
+  ["To climb steep hills requires slow pace at first.", "William Shakespeare", "Henry VIII", "peaks"],
+  ["Defer no time, delays have dangerous ends.", "William Shakespeare", "Henry VI, Part 1", "race"],
+  ["Our remedies oft in ourselves do lie.", "William Shakespeare", "All's Well That Ends Well", "gym"],
+  ["Smooth runs the water where the brook is deep.", "William Shakespeare", "Henry VI, Part 2", "forest"],
+  ["Give every man thine ear, but few thy voice.", "William Shakespeare", "Hamlet", "camp"],
+  ["Far better it is to dare mighty things, to win glorious triumphs, even though checkered by failure.", "Theodore Roosevelt", "The Strenuous Life, 1900", "balloon"],
+  ["It is hard to fail, but it is worse never to have tried to succeed.", "Theodore Roosevelt", "The Strenuous Life, 1900", "win"],
+  ["One must still have chaos in one, to give birth to a dancing star.", "Friedrich Nietzsche", "Thus Spake Zarathustra", "space"],
+  ["What is great in man is that he is a bridge and not a goal.", "Friedrich Nietzsche", "Thus Spake Zarathustra", "road"],
+  ["Courage is the best slayer.", "Friedrich Nietzsche", "Thus Spake Zarathustra", "castle"],
+  ["Not the height, it is the declivity that is terrible!", "Friedrich Nietzsche", "Thus Spake Zarathustra", "peaks"],
+  ["Success is to be measured not so much by the position that one has reached in life as by the obstacles which he has overcome while trying to succeed.", "Booker T. Washington", "Up from Slavery, 1901", "peaks"],
+  ["Cast down your bucket where you are.", "Booker T. Washington", "Up from Slavery, 1901", "sea"],
+  ["Those who are happiest are those who do the most for others.", "Booker T. Washington", "Up from Slavery, 1901", "camp"],
+  ["Only those thoughts that come by walking have any value.", "Friedrich Nietzsche", "Twilight of the Idols", "road"],
+  ["Dream lofty dreams, and as you dream, so shall you become.", "James Allen", "As a Man Thinketh, 1903", "balloon"],
+  ["The dreamers are the saviours of the world.", "James Allen", "As a Man Thinketh, 1903", "space"],
+  ["Circumstance does not make the man; it reveals him to himself.", "James Allen", "As a Man Thinketh, 1903", "storm"],
+  ["Men do not attract that which they want, but that which they are.", "James Allen", "As a Man Thinketh, 1903", "ring"],
+  ["Calmness of mind is one of the beautiful jewels of wisdom.", "James Allen", "As a Man Thinketh, 1903", "snow"],
+  ["Keep your hand firmly upon the helm of thought.", "James Allen", "As a Man Thinketh, 1903", "sail"],
+  ["Self-control is strength; Right Thought is mastery; Calmness is power.", "James Allen", "As a Man Thinketh, 1903", "temple"],
+  ["The oak sleeps in the acorn; the bird waits in the egg.", "James Allen", "As a Man Thinketh, 1903", "forest"],
+  ["He who would accomplish little must sacrifice little; he who would achieve much must sacrifice much.", "James Allen", "As a Man Thinketh, 1903", "fire"],
+  ["The greatest achievement was at first and for a time a dream.", "James Allen", "As a Man Thinketh, 1903", "space"],
+  ["A man can only rise, conquer, and achieve by lifting up his thoughts.", "James Allen", "As a Man Thinketh, 1903", "peaks"],
+  ["Good thoughts bear good fruit, bad thoughts bad fruit.", "James Allen", "As a Man Thinketh, 1903", "bloom"],
+  ["Cherish your visions; cherish your ideals.", "James Allen", "As a Man Thinketh, 1903", "balloon"],
+  ["Men are anxious to improve their circumstances, but are unwilling to improve themselves.", "James Allen", "As a Man Thinketh, 1903", "gym"],
+  ["The will to do springs from the knowledge that we can do.", "James Allen", "As a Man Thinketh, 1903", "win"],
+  ["Doubt and fear are the great enemies of knowledge.", "James Allen", "As a Man Thinketh, 1903", "storm"],
+  ["Whatever you do, do it with all your might.", "P. T. Barnum", "The Art of Money Getting, 1880", "fire"],
+  ["Money is in some respects like fire; it is a very excellent servant but a terrible master.", "P. T. Barnum", "The Art of Money Getting, 1880", "fire"],
+  ["The foundation of success in life is good health.", "P. T. Barnum", "The Art of Money Getting, 1880", "gym"],
+  ["Politeness and civility are the best capital ever invested in business.", "P. T. Barnum", "The Art of Money Getting, 1880", "city"],
+  ["When a man is in the right path, he must persevere.", "P. T. Barnum", "The Art of Money Getting, 1880", "road"],
+  ["It is not enough to know, we must also apply; it is not enough to will, we must also do.", "Goethe", "Maxims and Reflections", "gym"],
+  ["Nothing is more terrible than ignorance in action.", "Goethe", "Maxims and Reflections", "chart"],
+  ["How can a man come to know himself? Never by thinking, but by doing.", "Goethe", "Maxims and Reflections", "road"],
+  ["Heaven helps those who help themselves.", "Samuel Smiles", "Self-Help, 1859", "win"],
+  ["We learn wisdom from failure much more than from success.", "Samuel Smiles", "Self-Help, 1859", "storm"],
+  ["He who never made a mistake never made a discovery.", "Samuel Smiles", "Self-Help, 1859", "space"],
+  ["The battle of life is, in most cases, fought up-hill.", "Samuel Smiles", "Self-Help, 1859", "peaks"],
+  ["The spirit of self-help is the root of all genuine growth in the individual.", "Samuel Smiles", "Self-Help, 1859", "bloom"],
+  ["Great results cannot be achieved at once.", "Samuel Smiles", "Self-Help, 1859", "bloom"],
+  ["Nothing that is of real worth can be achieved without courageous working.", "Samuel Smiles", "Self-Help, 1859", "gym"],
+  ["Don't wait for extraordinary opportunities. Seize common occasions and make them great.", "Orison Swett Marden", "Pushing to the Front, 1894", "race"],
+  ["Weak men wait for opportunities; strong men make them.", "Orison Swett Marden", "Pushing to the Front, 1894", "gym"],
+  ["A wise man will make more opportunities than he finds.", "Francis Bacon", "Essays, 1625", "chart"],
+  ["Prosperity doth best discover vice, but adversity doth best discover virtue.", "Francis Bacon", "Essays, 1625", "storm"],
+  ["The mould of a man's fortune is in his own hands.", "Francis Bacon", "Essays, 1625", "castle"],
+  ["Fortune is like the market; where many times, if you can stay a little, the price will fall.", "Francis Bacon", "Essays, 1625", "chart"],
+  ["We have more strength than will; and it is often merely for an excuse we say things are impossible.", "La Rochefoucauld", "Maxims", "gym"],
+  ["Perfect valour is to do without witnesses what one would do before all the world.", "La Rochefoucauld", "Maxims", "castle"],
+  ["We need greater virtues to sustain good than evil fortune.", "La Rochefoucauld", "Maxims", "win"],
+  ["It is true courage to live when it is right to live, and to die only when it is right to die.", "Inazo Nitobe", "Bushido, 1900", "temple"],
+  ["Diligence is the mother of good fortune.", "Miguel de Cervantes", "Don Quixote", "win"],
+  ["Where one door shuts, another opens.", "Miguel de Cervantes", "Don Quixote", "road"],
+  ["The greatest thing in the world is for a man to know that he is his own.", "Michel de Montaigne", "Essays", "temple"],
+  ["The thing in the world I am most afraid of is fear.", "Michel de Montaigne", "Essays", "storm"],
+  ["He who fears he shall suffer, already suffers what he fears.", "Michel de Montaigne", "Essays", "storm"],
+  ["Although the world is full of suffering, it is full also of the overcoming of it.", "Helen Keller", "Optimism, 1903", "storm"],
+  ["Optimism is the faith that leads to achievement; nothing can be done without hope.", "Helen Keller", "Optimism, 1903", "beacon"],
+  ["No pessimist ever discovered the secrets of the stars, or sailed to an uncharted land.", "Helen Keller", "Optimism, 1903", "space"],
+  ["If you can meet with Triumph and Disaster and treat those two impostors just the same.", "Rudyard Kipling", "If—, 1910", "chart"],
+  ["If you can dream, and not make dreams your master.", "Rudyard Kipling", "If—, 1910", "space"],
+  ["If you can wait and not be tired by waiting.", "Rudyard Kipling", "If—, 1910", "bloom"],
+  ["If you can force your heart and nerve and sinew to serve your turn long after they are gone.", "Rudyard Kipling", "If—, 1910", "gym"],
+  ["If you can trust yourself when all men doubt you.", "Rudyard Kipling", "If—, 1910", "storm"],
+  ["Yours is the Earth and everything that's in it.", "Rudyard Kipling", "If—, 1910", "win"],
+  ["Hope is the thing with feathers that perches in the soul.", "Emily Dickinson", "Poems", "balloon"],
+  ["We never know how high we are till we are called to rise.", "Emily Dickinson", "Poems", "peaks"],
+  ["Success is counted sweetest by those who ne'er succeed.", "Emily Dickinson", "Poems", "win"],
+  ["Not knowing when the dawn will come I open every door.", "Emily Dickinson", "Poems", "run"],
+  ["Not I, not any one else can travel that road for you, you must travel it for yourself.", "Walt Whitman", "Leaves of Grass", "road"],
+  ["I am large, I contain multitudes.", "Walt Whitman", "Leaves of Grass", "space"],
+  ["Henceforth I ask not good-fortune, I myself am good-fortune.", "Walt Whitman", "Leaves of Grass", "road"],
+  ["Afoot and light-hearted I take to the open road.", "Walt Whitman", "Leaves of Grass", "desert"],
+  ["Battles are lost in the same spirit in which they are won.", "Walt Whitman", "Leaves of Grass", "castle"],
+  ["Failing to fetch me at first keep encouraged, missing me one place search another.", "Walt Whitman", "Leaves of Grass", "forest"],
+  ["The powerful play goes on, and you may contribute a verse.", "Walt Whitman", "Leaves of Grass", "castle"],
+  ["I exist as I am, that is enough.", "Walt Whitman", "Leaves of Grass", "temple"],
+  ["The heights by great men reached and kept were not attained by sudden flight.", "Henry Wadsworth Longfellow", "Poems", "peaks"],
+  ["Let us, then, be up and doing, with a heart for any fate.", "Henry Wadsworth Longfellow", "Poems", "run"],
+  ["Learn to labor and to wait.", "Henry Wadsworth Longfellow", "Poems", "bloom"],
+  ["Behind the clouds is the sun still shining.", "Henry Wadsworth Longfellow", "Poems", "storm"],
+  ["Into each life some rain must fall, some days must be dark and dreary.", "Henry Wadsworth Longfellow", "Poems", "storm"],
+  ["Lives of great men all remind us we can make our lives sublime.", "Henry Wadsworth Longfellow", "Poems", "desert"],
+  ["Act, act in the living Present!", "Henry Wadsworth Longfellow", "Poems", "fire"],
+  ["To act, that each to-morrow find us farther than to-day.", "Henry Wadsworth Longfellow", "Poems", "road"],
+  ["The lowest ebb is the turn of the tide.", "Henry Wadsworth Longfellow", "Poems", "sea"],
+  ["Something attempted, something done, has earned a night's repose.", "Henry Wadsworth Longfellow", "Poems", "gym"],
+  ["Be not like dumb, driven cattle! Be a hero in the strife!", "Henry Wadsworth Longfellow", "Poems", "castle"],
+  ["Courage is resistance to fear, mastery of fear, not absence of fear.", "Mark Twain", "Pudd'nhead Wilson, 1894", "castle"],
+  ["Put all your eggs in the one basket and watch that basket.", "Mark Twain", "Pudd'nhead Wilson, 1894", "chart"],
+  ["Habit is habit, and not to be flung out of the window by any man, but coaxed down-stairs a step at a time.", "Mark Twain", "Pudd'nhead Wilson, 1894", "gym"],
+  ["Training is everything. The peach was once a bitter almond.", "Mark Twain", "Pudd'nhead Wilson, 1894", "gym"],
+  ["We are all in the gutter, but some of us are looking at the stars.", "Oscar Wilde", "Lady Windermere's Fan, 1892", "space"],
+  ["Experience is the name every one gives to their mistakes.", "Oscar Wilde", "Lady Windermere's Fan, 1892", "chart"],
+  ["To travel hopefully is a better thing than to arrive, and the true success is to labour.", "Robert Louis Stevenson", "Virginibus Puerisque, 1881", "road"],
+  ["There are two times in a man's life when he should not speculate: when he can't afford it, and when he can.", "Mark Twain", "Following the Equator, 1897", "chart"],
+  ["It takes all the running you can do, to keep in the same place.", "Lewis Carroll", "Through the Looking-Glass, 1871", "run"],
+  ["Second to the right, and straight on till morning.", "J. M. Barrie", "Peter Pan, 1911", "space"],
+  ["A man's reach should exceed his grasp, or what's a heaven for?", "Robert Browning", "Men and Women", "balloon"],
+  ["I know not all that may be coming, but be it what it will, I'll go to it laughing.", "Herman Melville", "Moby-Dick, 1851", "sail"],
+  ["It is not down in any map; true places never are.", "Herman Melville", "Moby-Dick, 1851", "sail"],
+  ["Work is love made visible.", "Kahlil Gibran", "The Prophet, 1923", "bloom"],
+  ["Your pain is the breaking of the shell that encloses your understanding.", "Kahlil Gibran", "The Prophet, 1923", "storm"],
+  ["All that we are is the result of what we have thought.", "The Buddha", "Dhammapada, tr. Müller", "temple"],
+  ["If one man conquer in battle a thousand times thousand men, and if another conquer himself, he is the greatest of conquerors.", "The Buddha", "Dhammapada, tr. Müller", "temple"],
+  ["As a solid rock is not shaken by the wind, wise people falter not amidst blame and praise.", "The Buddha", "Dhammapada, tr. Müller", "peaks"],
+  ["Even by the falling of water-drops a water-pot is filled.", "The Buddha", "Dhammapada, tr. Müller", "sea"],
+  ["If anything is to be done, let a man do it, let him attack it vigorously!", "The Buddha", "Dhammapada, tr. Müller", "fire"],
+  ["You yourself must make an effort.", "The Buddha", "Dhammapada, tr. Müller", "gym"],
+  ["The Moving Finger writes; and, having writ, moves on.", "Omar Khayyam", "Rubaiyat, tr. FitzGerald", "desert"],
+  ["The little things are infinitely the most important.", "Sherlock Holmes", "Arthur Conan Doyle, 1892", "forest"],
+  ["I'm not afraid of storms, for I'm learning how to sail my ship.", "Louisa May Alcott", "Little Women, 1868", "sail"],
+  ["Slow but steady wins the race.", "Aesop", "Fables", "race"],
+  ["Then plow deep, while sluggards sleep, and you shall have corn to sell and to keep.", "Benjamin Franklin", "The Way to Wealth, 1758", "bloom"],
+  ["A small leak will sink a great ship.", "Benjamin Franklin", "The Way to Wealth, 1758", "sail"],
+  ["Men are disturbed not by things, but by the views which they take of things.", "Epictetus", "The Enchiridion", "storm"],
+  ["Nothing great, said Epictetus, is produced suddenly, since not even the grape or the fig is.", "Epictetus", "Discourses", "bloom"],
+  ["If one advances confidently in the direction of his dreams, and endeavors to live the life which he has imagined, he will meet with a success unexpected in common hours.", "Henry David Thoreau", "Walden, 1854", "balloon"],
+  ["Some are born great, some achieve greatness, and some have greatness thrust upon 'em.", "William Shakespeare", "Twelfth Night", "win"],
+  ["Strong reasons makes strong actions.", "William Shakespeare", "King John", "gym"],
+  ["Fortune brings in some boats that are not steer'd.", "William Shakespeare", "Cymbeline", "sail"],
+  ["He who wisheth one day to fly, must first learn standing and walking and running and climbing and dancing.", "Friedrich Nietzsche", "Thus Spake Zarathustra", "balloon"],
+  ["Few things are impossible in themselves; application to make them succeed fails us more often than the means.", "La Rochefoucauld", "Maxims", "gym"],
+  ["Everyone blames his memory, no one blames his judgment.", "La Rochefoucauld", "Maxims", "chart"],
+  ["Hope, which is the companion of power, and the mother of success.", "Samuel Smiles", "Self-Help, 1859", "beacon"],
+  ["Don't foul and don't shirk, but hit the line hard!", "Theodore Roosevelt", "The Strenuous Life, 1900", "ring"],
+  ["Fortune always leaves a door open in adversity in order to bring relief to it.", "Miguel de Cervantes", "Don Quixote", "beacon"],
+  ["Each of us is the son of his own works.", "Miguel de Cervantes", "Don Quixote", "gym"],
+  ["The best sauce in the world is hunger.", "Miguel de Cervantes", "Don Quixote", "fire"],
+  ["I travel for travel's sake. The great affair is to move.", "Robert Louis Stevenson", "Travels with a Donkey, 1879", "desert"]
 ];
 /* ---------- Projects and quotes (31 December 2026, his words: "i want to create this thing called basically like a project
    … new years resolution … make one for me, the kimchi project", "on the home screen, the one with the widgets", "put
@@ -13506,6 +13864,31 @@ const scnTown = (w, h, seed, lo, hi, wide, fill, lit, share) => {
   return s;
 };
 const scnFlame = (w, h, seed, k, cols) => cols.map((c, i) => scnLine(w, h, 8, (t) => (h - 14) * (1 - i * 0.3) * (0.55 + 0.42 * Math.abs(Math.sin(Math.PI * k * t + i + seed)) * (0.7 + 0.3 * Math.cos(2 * Math.PI * 3 * t))), c)).join("");
+// firs side by side, each in a slot of its own so none is cut at the repeat
+const scnFirs = (w, h, seed, n, lo, hi, fill) => {
+  const r = scnRnd(seed), slot = w / n;
+  let s = scnRect(0, h - 10, w, 10, fill);
+  for (let i = 0; i < n; i++) {
+    const cx = Math.round((i + 0.5) * slot / 4) * 4, th = Math.round((lo + r() * (hi - lo)) / 4), tiers = 4 + Math.floor(r() * 2), per = Math.ceil(th / tiers);
+    for (let k = 0; k < th; k++) { const half = Math.min(slot / 2 - 2, 4 + (k % per) * 4 * 0.8 + Math.floor(k / per) * 3); s += scnRect(cx - Math.round(half / 2) * 2, h - (th - k) * 4, Math.round(half / 2) * 4, 4, fill); }
+  }
+  return s;
+};
+const scnOaks = () => {
+  const r = scnRnd(17), c = ["#c4541f", "#d9822b", "#a63a22", "#e0a33a", "#b84a25"];
+  return scnRect(0, 118, 520, 12, "#2a1520") + [52, 150, 252, 360, 462].map((x, i) => { const d = 64 + Math.floor(r() * 5) * 8, y = 12 + Math.floor(r() * 5) * 4; return scnRect(x - 4, y + d - 12, 8, 130 - y - d + 12, "#3a1f22") + `<g transform="translate(${x - d / 2} ${y})">${scnDisc(d, c[i])}</g><g transform="translate(${x - d / 2 + 12} ${y + 8})" fill-opacity="0.35">${scnDisc(24, "#ffd98a")}</g>`; }).join("");
+};
+const scnCastle = () => {
+  const wall = "#2b2747", dark = "#1c1933", lit = "#ffd98a", top = (x, w, y) => Array.from({ length: Math.ceil(w / 16) }, (_, i) => scnRect(x + i * 16, y - 8, 8, 8, wall)).join("");
+  const tower = (x, h) => scnRect(x, 170 - h, 56, h, wall) + top(x, 56, 170 - h) + scnRect(x + 44, 170 - h, 12, h, dark) + scnRect(x + 20, 170 - h + 20, 8, 16, lit) + scnRect(x + 20, 170 - h + 56, 8, 16, lit, 0.6);
+  return scnLine(640, 170, 8, (t) => 22 + 12 * scnWave(t, 1, 2, 3), "#171430") + scnRect(120, 98, 300, 72, wall) + top(120, 304, 98) + tower(96, 128) + tower(236, 152) + tower(388, 120)
+    + scnRect(262, 44 - 34, 4, 20, dark) + scnRect(266, 10, 20, 12, "#e5484d") + scnRect(180, 130, 28, 40, dark) + scnRect(184, 126, 20, 4, dark) + scnRect(330, 118, 8, 14, lit, 0.7);
+};
+const scnTemple = () => {
+  const c = "#b3a4b6", d = "#7d7095", at = (x) => Array.from({ length: 6 }, (_, i) => scnRect(x + 16 + i * 16, 36 - i * 6, 216 - i * 32, 6, i ? c : d)).join("")
+    + scnRect(x + 8, 42, 232, 8, c) + [0, 1, 2, 3, 4, 5].map((i) => scnRect(x + 18 + i * 40, 50, 16, 74, c) + scnRect(x + 28 + i * 40, 50, 6, 74, d) + scnRect(x + 14 + i * 40, 50, 24, 4, c)).join("") + scnRect(x + 4, 124, 240, 8, c) + scnRect(x - 6, 132, 260, 8, d);
+  return at(40) + [360, 420, 480, 540].map((x, i) => scnRect(x, 70 + i * 14, 16, 70 - i * 14, c) + scnRect(x + 10, 70 + i * 14, 6, 70 - i * 14, d)).join("");
+};
 // a strip: its picture, how wide one repeat is, its height, seconds a repeat, how far up it stands (b) or down (t); `feet`: how
 // high somebody stands on it; `m`: how it moves unless said (left when it doesn't say)
 const SCN_STRIP = {
@@ -13536,6 +13919,17 @@ const SCN_STRIP = {
   mat: { name: "Ring floor", bg: scnOnce(() => scnUrl(160, 28, scnRect(0, 0, 160, 28, "#3a5fae") + scnRect(0, 0, 160, 6, "#dfe5f3"))), w: 160, h: 28, s: 10, b: 0, m: "still", feet: 24 },
   racks: { name: "Weight racks", bg: scnOnce(() => scnUrl(280, 96, [0, 140].map((x) => scnRect(x + 10, 0, 6, 96, "#39415f") + scnRect(x + 118, 0, 6, 96, "#39415f") + [18, 50].map((y) => scnRect(x + 10, y + 16, 114, 4, "#525c80") + [0, 1, 2, 3].map((i) => scnRect(x + 22 + i * 25, y, 6, 16, "#aab3cc") + scnRect(x + 28 + i * 25, y + 6, 6, 4, "#77809c") + scnRect(x + 34 + i * 25, y, 6, 16, "#aab3cc")).join("")).join("")).join(""))), w: 280, h: 96, s: 40, b: 20, o: 0.55, m: "still" },
   floor: { name: "Gym floor", bg: scnOnce(() => scnUrl(160, 28, scnRect(0, 0, 160, 28, "#14182a") + scnRect(0, 0, 160, 4, "#444d70") + scnRect(78, 4, 4, 24, "#1e2439"))), w: 160, h: 28, s: 10, b: 0, m: "still", feet: 25 },
+  firs2: { name: "Far forest", bg: scnOnce(() => scnUrl(420, 170, scnFirs(420, 170, 23, 10, 90, 160, "#255646"))), w: 420, h: 170, s: 110, b: 14 },
+  firs: { name: "Forest", bg: scnOnce(() => scnUrl(480, 140, scnFirs(480, 140, 9, 9, 70, 132, "#0f2e28"))), w: 480, h: 140, s: 44, b: 16 },
+  oaks: { name: "Autumn trees", bg: scnOnce(() => scnUrl(520, 130, scnOaks())), w: 520, h: 130, s: 42, b: 18 },
+  leafy: { name: "Fallen leaves", bg: scnOnce(() => { const r = scnRnd(37), c = ["#d9822b", "#e0a33a", "#b84a25"]; return scnUrl(240, 30, scnRect(0, 4, 240, 26, "#33181f") + scnRect(0, 4, 240, 4, "#6e3626") + Array.from({ length: 34 }, () => scnRect(Math.floor(r() * 59) * 4, 4 + Math.floor(r() * 5) * 4, 4, 4, c[Math.floor(r() * 3)])).join("")); }), w: 240, h: 30, s: 7.8, b: 0, feet: 26 },
+  dunes: { name: "Far dunes", bg: scnOnce(() => scnUrl(640, 110, scnLine(640, 110, 8, (t) => 66 + 36 * scnWave(t, 1, 2, 3), "#a9583f"))), w: 640, h: 110, s: 120, b: 18 },
+  dunes2: { name: "Dunes", bg: scnOnce(() => scnUrl(520, 76, scnLine(520, 76, 8, (t) => 44 + 28 * scnWave(t, 1, 2, 4), "#7c3a35"))), w: 520, h: 76, s: 50, b: 14 },
+  sand: { name: "Sand", bg: scnOnce(() => scnUrl(200, 30, scnRect(0, 0, 200, 30, "#4d2428") + scnRect(0, 0, 200, 4, "#c97a4a") + scnRect(24, 14, 44, 2, "#7c3f36") + scnRect(120, 20, 52, 2, "#7c3f36"))), w: 200, h: 30, s: 11, b: 0, feet: 26 },
+  castle: { name: "Castle", bg: scnOnce(() => scnUrl(640, 170, scnCastle())), w: 640, h: 170, s: 90, b: 20 },
+  temple: { name: "Temple", bg: scnOnce(() => scnUrl(600, 140, scnTemple())), w: 600, h: 140, s: 100, b: 24 },
+  stone: { name: "Stone floor", bg: scnOnce(() => scnUrl(160, 28, scnRect(0, 0, 160, 28, "#2c2440") + scnRect(0, 0, 160, 4, "#8d7fa3") + scnRect(38, 4, 2, 24, "#1d1730") + scnRect(118, 4, 2, 24, "#1d1730"))), w: 160, h: 28, s: 9, b: 0, feet: 25 },
+  rocks: { name: "Rocks", bg: scnOnce(() => scnUrl(320, 44, scnLine(320, 44, 8, (t) => 26 + 14 * scnWave(t, 3, 5, 8), "#0a1022"))), w: 320, h: 44, s: 60, b: 0, m: "still", feet: 24 },
 };
 // the weathers: a tile that repeats both ways and slides by exactly one repeat; `up`: it rises
 const scnBits = (w, h, n, seed, cols, sizes) => { const r = scnRnd(seed); return Array.from({ length: n }, () => { const z = sizes[Math.floor(r() * sizes.length)]; return scnRect(Math.floor((r() * (w - 8)) / 2) * 2, Math.floor((r() * (h - 8)) / 2) * 2, z, z, cols[Math.floor(r() * cols.length)], (0.55 + r() * 0.45).toFixed(2)); }).join(""); };
@@ -13546,6 +13940,8 @@ const SCN_AIR = {
   embers: { name: "Embers", up: true, layers: [{ bg: scnOnce(() => scnUrl(180, 320, scnBits(180, 320, 15, 12, ["#ffb13d", "#ff7a2f", "#ffe28a"], [2, 4]))), w: 180, h: 320, s: 9 }, { bg: scnOnce(() => scnUrl(240, 340, scnBits(240, 340, 8, 31, ["#ffd166"], [4]))), w: 240, h: 340, s: 5.5 }] },
   petals: { name: "Petals", layers: [{ bg: scnOnce(() => scnUrl(300, 300, scnBits(300, 300, 16, 21, ["#ffc2d6", "#ff9dbd", "#ffe3ec"], [4]))), w: 300, h: 300, s: 15 }, { bg: scnOnce(() => scnUrl(380, 320, scnBits(380, 320, 9, 44, ["#ffb3cc", "#ffd7e4"], [6]))), w: 380, h: 320, s: 10 }] },
   confetti: { name: "Confetti", layers: [{ bg: scnOnce(() => scnUrl(160, 320, scnBits(160, 320, 16, 15, ["#ffd166", "#ff5d6c", "#3ddc97", "#4fb3ff"], [4]))), w: 160, h: 320, s: 7 }, { bg: scnOnce(() => scnUrl(240, 340, scnBits(240, 340, 11, 52, ["#ffd166", "#ffffff", "#b9a5ff"], [6]))), w: 240, h: 340, s: 5 }] },
+  leaves: { name: "Leaves", layers: [{ bg: scnOnce(() => scnUrl(280, 300, scnBits(280, 300, 13, 26, ["#e0a33a", "#d9822b", "#c4541f"], [4]))), w: 280, h: 300, s: 11 }, { bg: scnOnce(() => scnUrl(360, 340, scnBits(360, 340, 8, 71, ["#ffb84d", "#c4541f"], [6]))), w: 360, h: 340, s: 8 }] },
+  flies: { name: "Fireflies", up: true, layers: [{ bg: scnOnce(() => scnUrl(260, 260, scnBits(260, 260, 9, 34, ["#e9ff9d", "#ffe28a"], [2, 4]))), w: 260, h: 260, s: 34 }, { bg: scnOnce(() => scnUrl(340, 300, scnBits(340, 300, 6, 58, ["#f4ffc2"], [4]))), w: 340, h: 300, s: 22 }] },
 };
 const SCN_LIGHT = {
   auto: { name: "Sun or moon", w: 56, h: 56, x: 90, y: 60 }, sun: { name: "Sun", w: 56, h: 56, x: 90, y: 60, bg: scnOnce(() => scnUrl(56, 56, scnDisc(56, "#ffd166"))) },
@@ -13583,6 +13979,21 @@ const scnCar = () => {
   const top = ["DD......................", "DD.......WW.............", "DRRR....RRKKR...........", ".RRRRRRRRRRRRRRRRR......", ".RRRRRRRRRRRRRRRRRRRRR.."];
   return scnFrames([[...top, ".DDDDRRRRRRRRRRRRDDDDRR.", ".DgDDWWWWWWWWWWWWDgDDWWW", ".DDDD............DDDD..."], [...top, ".DDDDRRRRRRRRRRRRDDDDRR.", ".DDgDWWWWWWWWWWWWDDgDWWW", ".DDDD............DDDD..."]], { K: "#4fb3ff" });
 };
+const scnBalloon = () => scnFrames([[...[3, 5, 6, 7, 7, 7, 7, 6, 6, 5, 4, 3].map((k) => Array.from({ length: 14 }, (_, x) => (Math.abs(x - 6.5) < k ? "RRYYRRWWRRYYRR"[x] : ".")).join("")), "....T....T....", ".....T..T.....", ".....MMMM.....", ".....MMMM....."]]);
+const scnCamp = () => {
+  const him = ["............", "...HHH......", "...HSS......", "...SSS......", "..BBBB......", "..BBBBBS....", "..BBBB.S....", "..PPPPPP....", "..PPPPPPP...", "TTTTTTT.KK.."];
+  const f = [["..........", "....F.....", "....FF....", "...FFF....", "...FYFF...", "..FFYYF...", "..FYLYFF..", ".FFYLLYF..", ".FYLLLYF..", "TTTTTTTTT."], ["..........", "..........", ".....F....", "...F.FF...", "...FFYF...", "...FYYFF..", "..FFYLYF..", "..FYLLYF..", ".FYLLLYFF.", "TTTTTTTTT."], [".....F....", "..........", "...FF.....", "...FFF....", "..FFYF....", "..FYYFF...", "..FYLYF...", ".FFYLLYF..", ".FYLLLYF..", "TTTTTTTTT."]];
+  return scnFrames(f.map((one) => one.map((row, i) => him[i] + row)), { B: "#4fb3ff" });
+};
+const scnBeacon = () => {
+  const lamp = (on) => ["........DDDD........", ".......DDDDDD.......", on ? "LLLLLL.DLLLLD.LLLLLL" : ".......DYYYYD.......", on ? "..LLLL.DLLLLD.LLLL.." : ".......DYYYYD.......", ".......DDDDDD......."];
+  const body = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((i) => { const k = 3 + Math.floor(i / 7), c = Math.floor(i / 3) % 2 ? "R" : "W"; return ".".repeat(10 - k) + c.repeat(2 * k) + ".".repeat(10 - k); });
+  return scnFrames([true, false].map((on) => [...lamp(on), ...body, ".....DDDDDDDDDD....."]), { D: "#46507a" });
+};
+const scnCamel = () => {
+  const up = ["................CCC.", "......RR........CCCC", ".....RRRR.......CC..", "....CRYYRC......CC..", "...CCRRRRCC....CCC..", "..CCCCCCCCCCCCCCC...", ".CCCCCCCCCCCCCCC....", "C.CCCCCCCCCCCC......", "..CCC.....CCC......."];
+  return scnFrames([[...up, "..CC.......CC.......", "..CC.......CC.......", "..CC.......CC.......", "..CCC......CCC......"], [...up, ".CC.C.....CC.C......", ".C...C....C..CC.....", ".C...C...CC...C.....", ".CC..CC..C....CC...."]], { C: "#c98f5a" });
+};
 const SCN_WHO = {
   walk: { name: "Walker", bg: scnOnce(() => scnWalker()), w: 48, h: 60, n: 4, s: 0.68 },
   run: { name: "Runner", bg: scnOnce(() => scnWalker({ B: "#4fb3ff", P: "#1c2238", K: "#ffd166" })), w: 48, h: 60, n: 4, s: 0.4 },
@@ -13594,11 +14005,18 @@ const SCN_WHO = {
   cup: { name: "Trophy", bg: scnOnce(() => scnFrames([["..YYYYYYYYYY..", "YYYYYYYYYYYYYY", "Y.YYLYYYYYYY.Y", "Y.YYLYYYYYYY.Y", "YYYYLYYYYYYYYY", "..YYYYYYYYYY..", "...YYYYYYYY...", "....YYYYYY....", "......YY......", "......YY......", ".....YYYY.....", "...TTTTTTTT...", "...TTTTTTTT..."]])), w: 56, h: 52, n: 1, m: "pulse" },
   rocket: { name: "Rocket", bg: scnOnce(() => scnFrames([["...RR.........", "...RRR........", "...WWWWWWW....", "FFWWWWWWWWWW..", "FFWWWWVVWWWWWR", "FFWWWWVVWWWWWR", "FFWWWWWWWWWW..", "...WWWWWWW....", "...RRR........", "...RR........."]])), w: 56, h: 40, n: 1, m: "float", fly: true },
   eagle: { name: "Eagle", bg: scnOnce(() => scnFrames([["...DD...........", "...DDD..........", "....DDDD........", ".....DDDD...WW..", "D...DDDDDDDWWWYY", "DDDDDDDDDDDDWW..", ".DD.DDDDDDD.....", "................", "................"], ["................", "................", "................", "............WW..", "D...DDDDDDDWWWYY", "DDDDDDDDDDDDWW..", ".DD..DDDDDD.....", ".....DDDD.......", "....DDD........."]], { D: "#a97a52" })), w: 64, h: 36, n: 2, s: 0.8, m: "float", fly: true },
+  knight: { name: "Knight", bg: scnOnce(() => scnWalker({ H: "#cfd6e6", S: "#8d97b5", B: "#e5484d", P: "#aab3cc", K: "#6b7596" })), w: 48, h: 60, n: 4, s: 0.8 },
+  monk: { name: "Monk", bg: scnOnce(() => scnFrames([[".....SSSS.....", ".....SSSS.....", ".....SSSS.....", "....OOOOOO....", "...OOOOOOOO...", "...OOSOOSOO...", "...OOSSSSOO...", "..OOOOOOOOOO..", ".OOOOOOOOOOOO.", ".OOOOOOOOOOOO."]], { O: "#e8792f" })), w: 56, h: 40, n: 1 },
+  deer: { name: "Deer", bg: scnOnce(() => scnFrames([["............a...a.", "............aa.aa.", ".............aaa..", ".............CCC..", ".............CCCCC", ".............CCC..", ".CCCCCCCCCCCCCC...", "WCCCCCCCCCCCCC....", "WCCCWCCWCCWCCC....", "..CCCCCCCCCCC.....", "..CC......CCC.....", "..CC.......CC.....", "..C.C......C.C....", "..C.C......C.C....", "..C.C......C.C...."]], { C: "#b9783f", a: "#d9c3a0" })), w: 72, h: 60, n: 1 },
+  camel: { name: "Camel", bg: scnOnce(scnCamel), w: 80, h: 52, n: 2, s: 0.9 },
+  balloon: { name: "Balloon", bg: scnOnce(scnBalloon), w: 56, h: 64, n: 1, m: "float", fly: true },
+  camp: { name: "Campfire", bg: scnOnce(scnCamp), w: 88, h: 40, n: 3, s: 0.6 },
+  beacon: { name: "Lighthouse", bg: scnOnce(scnBeacon), w: 80, h: 80, n: 2, s: 5 },
 };
 // how a thing can move: the keyframes, seconds a round, its pace. A strip slides or hops; a light and a figure take the rest
 const SCN_MOVE = { left: ["scnGo", 0, "linear"], right: ["scnGo", 0, "linear"], hop: ["scnHop", 1.5, "ease-in-out"], float: ["scnBob", 4.6, "ease-in-out"], sway: ["scnSway", 5.5, "ease-in-out"], pulse: ["scnPulse", 3.2, "ease-in-out"], cross: ["scnCross", 16, "linear"], bolt: ["scnBolt", 9, "linear"] };
 const SCN_MOVE_SAY = { still: "Still", left: "To the left", right: "To the right", hop: "Hop", float: "Float", sway: "Side to side", pulse: "Pulse", cross: "Across" };
-const SCN_SKY = { hour: ["Time of day", "#ffb085"], dawn: ["Dawn", "#ffb085"], day: ["Day", "#a8e0e6"], dusk: ["Dusk", "#ffb085"], night: ["Night", "#b9c8ff"], chart: ["Green", "#4fe0a0"], peaks: ["Cold", "#b9c8ff"], sea: ["Sunset", "#ffc07a"], space: ["Deep space", "#b9a5ff"], storm: ["Storm", "#a9bfe6"], ember: ["Ember", "#ff9a5a"], iron: ["Steel", "#ffd166"], ring: ["Arena", "#ff9aa5"], gold: ["Gold", "#ffd166"], city: ["City", "#a9b8ff"], bloom: ["Blossom", "#ffb3cc"] };
+const SCN_SKY = { hour: ["Time of day", "#ffb085"], dawn: ["Dawn", "#ffb085"], day: ["Day", "#a8e0e6"], dusk: ["Dusk", "#ffb085"], night: ["Night", "#b9c8ff"], chart: ["Green", "#4fe0a0"], peaks: ["Cold", "#b9c8ff"], sea: ["Sunset", "#ffc07a"], space: ["Deep space", "#b9a5ff"], storm: ["Storm", "#a9bfe6"], ember: ["Ember", "#ff9a5a"], iron: ["Steel", "#ffd166"], ring: ["Arena", "#ff9aa5"], gold: ["Gold", "#ffd166"], city: ["City", "#a9b8ff"], bloom: ["Blossom", "#ffb3cc"], forest: ["Forest", "#8fe2b0"], sand: ["Desert", "#ffbe7d"], amber: ["Autumn", "#ffab66"] };
 const SCN = {
   road: { name: "Walk", sky: "hour", light: { k: "auto" }, far: { k: "hills" }, mid: { k: "trees" }, front: { k: "path" }, who: { k: "walk" } },
   chart: { name: "Climb", sky: "chart", light: { k: "moon" }, far: { k: "specks" }, mid: { k: "candles" } },
@@ -13616,10 +14034,20 @@ const SCN = {
   bloom: { name: "Blossom", sky: "bloom", light: { k: "sun" }, far: { k: "clouds" }, mid: { k: "hills", v: 0.8 }, front: { k: "grass", m: "still" }, air: { k: "petals" }, who: { k: "tree" } },
   snow: { name: "Snow", sky: "night", light: { k: "moon" }, far: { k: "range" }, front: { k: "snowy" }, air: { k: "snow" }, who: { k: "walk" } },
   sail: { name: "Sail", sky: "night", light: { k: "moon" }, far: { k: "stars" }, mid: { k: "sea2" }, front: { k: "sea3" }, who: { k: "boat" } },
+  forest: { name: "Forest", sky: "forest", light: { k: "sun" }, far: { k: "firs2" }, mid: { k: "firs" }, front: { k: "grass", m: "still" }, air: { k: "flies" }, who: { k: "deer" } },
+  autumn: { name: "Autumn", sky: "amber", light: { k: "sun" }, far: { k: "hills" }, mid: { k: "oaks" }, front: { k: "leafy" }, air: { k: "leaves" }, who: { k: "walk" } },
+  desert: { name: "Desert", sky: "sand", light: { k: "big" }, far: { k: "dunes" }, mid: { k: "dunes2" }, front: { k: "sand" }, who: { k: "camel" } },
+  castle: { name: "Castle", sky: "dusk", light: { k: "moon" }, far: { k: "clouds" }, mid: { k: "castle" }, front: { k: "path", v: 0.8 }, who: { k: "knight" } },
+  temple: { name: "Temple", sky: "gold", light: { k: "sun" }, far: { k: "clouds" }, mid: { k: "temple" }, front: { k: "stone", m: "still" }, air: { k: "petals" }, who: { k: "monk" } },
+  balloon: { name: "Balloon", sky: "day", light: { k: "sun" }, far: { k: "clouds" }, mid: { k: "hills" }, front: { k: "grass", v: 0.7 }, who: { k: "balloon" } },
+  camp: { name: "Campfire", sky: "night", light: { k: "moon" }, far: { k: "stars" }, mid: { k: "firs", m: "still" }, front: { k: "grass", m: "still" }, air: { k: "embers", v: 0.6, o: 0.7 }, who: { k: "camp" } },
+  beacon: { name: "Lighthouse", sky: "night", light: { k: "moon" }, far: { k: "stars" }, mid: { k: "sea2" }, front: { k: "rocks" }, who: { k: "beacon" } },
 };
 const scnHue = (sc) => (SCN_SKY[(sc || SCN.road).sky] || SCN_SKY.hour)[1];
 // a line's picture, from its words: what a line of his own stands on (the app's have theirs written beside them)
-const SCN_WORDS = [["ring", /\b(fight|fighter|punch|hit|box|boxing|beat)/i], ["gym", /\b(gym|train|lift|strong|strength|body|muscle|sweat|work)/i], ["race", /\b(fast|speed|race|racing|quick|drive)/i], ["run", /\b(run|running|morning|early|wake|chase|minute)/i],
+const SCN_WORDS = [["ring", /\b(fight|fighter|punch|hit|box|boxing|beat)/i], ["gym", /\b(gym|train|lift|strong|strength|body|muscle|sweat|work)/i], ["race", /\b(fast|speed|race|racing|quick|drive)/i], ["run", /\b(run|running|morning|early|wake|chase|minute)/i], ["castle", /\b(courage|brave|king|queen|knight|throne|crown|war|battle|enemy)/i], ["beacon", /\b(hope|light|faith|guide|lead)/i],
+  ["balloon", /\b(fly|flying|wings|higher|adventure)/i], ["camp", /\b(friend|friends|family|together|brother|sister|home)/i], ["temple", /\b(wise|wisdom|truth|honest|discipline|soul|pray|god|allah)/i],
+  ["forest", /\b(root|roots|oak|wolf|lion|nature|forest)/i], ["autumn", /\b(change|past|yesterday|let go|goodbye|years)/i], ["desert", /\b(desert|journey|travel|far|distance)/i],
   ["chart", /\b(trad|market|risk|stock|chart|candle|profit|loss)/i], ["city", /\b(money|rich|city|build|empire|business|million)/i], ["win", /\b(win|winner|champion|best|great|gold|success|victor)/i], ["fire", /\b(fire|burn|hunger|hungry|passion|obsess)/i],
   ["storm", /\b(storm|rain|hard|pain|suffer|struggle|fear|fail|fall)/i], ["space", /\b(star|moon|space|dream|sky|limit)/i], ["sail", /\b(sea|ocean|wind|sail|ship|wave)/i], ["peaks", /\b(mountain|climb|top|peak|rise|high)/i], ["bloom", /\b(grow|seed|tree|patien|time|plant)/i], ["snow", /\b(calm|quiet|peace|cold|alone|mind)/i]];
 const scnFor = (t) => (SCN_WORDS.find(([, re]) => re.test(t)) || ["road"])[0];
@@ -13739,11 +14167,32 @@ const HlGoalMark = ({ a, hue, onTick, onStep }) => {
   const { g, v, of, on, frac } = a;
   if (g.kind === "tick") return <button className={`wd-tick${on ? " on" : ""}`} role="checkbox" aria-checked={on} aria-label={g.text} onClick={(e) => { if (!on) hlBurst(e.currentTarget); onTick(); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9" /></svg></button>;
   if (g.kind === "count" && !on) return <button className="wd-tick pj-plus" title="One more done" aria-label={`${g.text}: one more done`} onClick={(e) => { if (v + 1 >= of) hlBurst(e.currentTarget); onStep(1); }}><span className="msym" aria-hidden="true">add</span></button>;
-  return <span className={`pj-ring${on ? " on" : ""}`} title={on ? "Reached" : HL_GOAL_SAY[g.kind]}>{on ? <span className="msym" aria-hidden="true">check</span> : <DgArc s={Math.round(frac * 100)} hue={hue} />}</span>;
+  return <span className={`pj-ring${on ? " on" : ""}`} title={on ? "Reached" : hlGoalSay(g)}>{on ? <span className="msym" aria-hidden="true">check</span> : <DgArc s={Math.round(frac * 100)} hue={hue} />}</span>;
 };
-const HL_GOAL_SAY = { count: "Counted by you", gym: "Counted by itself from the gym sessions you log", steps: "Counted by itself: each day your steps reach your step goal", kg: "Follows the weights you log, against your diet goal" };
+const HL_GOAL_SAY = { tick: "Ticked by you", count: "Counted by you", gym: "Counted by itself from the gym sessions you log", steps: "Counted by itself: each day your steps reach your step goal", kg: "Follows the weights you log, against your diet goal",
+  sleep: "Counted by itself: each night of 7 hours or more", hand: "Counted by itself: each assignment marked done, by its due date",
+  gmonth: "Counted by itself from your trades: each month that ended in profit", gday: "Counted by itself from your trades: each day in profit", profit: "Counted by itself from your trades: what they add up to",
+  risk: "Counted by itself from your trades: each finished month where every trade has its risk written down (forex: its stop) and no loss went past it",
+  left: "Counted by itself from Finance: income less spending since the project began", limit: "Counted by itself from Finance: each logged day at or under your daily limit", saved: "Follows a goal of yours in Finance" };
+const HL_SIDE_SAY = { all: "Crypto, stocks and forex together", crypto: "Crypto", idx: "Stocks", fx: "Forex" };
+const hlGoalSay = (g) => `${HL_GOAL_SAY[g.kind]}${g.side ? ` (${HL_SIDE_SAY[g.side]})` : ""}`;
+// money goals are in rupiah, but crypto's and forex's own in dollars
+const hlGoalUsd = (g) => g.kind === "profit" && (g.side === "crypto" || g.side === "fx"), hlGoalCash = (g) => g.kind === "profit" || g.kind === "left" || g.kind === "saved";
+const hlGoalNum = (g, v) => (hlGoalCash(g) ? `${v < 0 ? "-" : ""}${hlGoalUsd(g) ? "$" : "Rp"}${curBody(hlGoalUsd(g) ? "USDT" : "IDR", v)}` : hlFmt(v));
 // where a goal stands, in a word: 12 of 200 · 40%
-const hlGoalWord = (a) => (a.g.kind === "tick" ? "" : a.g.kind === "kg" ? a.say || `${Math.round(a.frac * 100)}%` : `${hlFmt(a.v)} of ${hlFmt(a.of)}`);
+const hlGoalWord = (a) => (a.g.kind === "tick" ? "" : a.say || (a.g.kind === "kg" ? `${Math.round(a.frac * 100)}%` : `${hlGoalNum(a.g, a.v)} of ${hlGoalNum(a.g, a.of)}`));
+/* what the goals counted elsewhere read, off what each side has saved (read only; Health never writes there) */
+const hlOthers = async () => {
+  const read = async (key) => { try { const r = await store.get(key), v = r && r.value ? JSON.parse(r.value) : null; return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
+  const sides = {};
+  for (const w of MARKET_ROW) { const M = MARKETS[w], v = await read(M.key); sides[w] = hlTradeSums(migrateTrades(v.trades, M.dp), migrateDeps(v.deps, M.dp), w === "fx"); }
+  const v = await read(STORE_KEY), spending = migrateSpending(v.spending || {}), incomes = spreadIncomes(migrateIncomes(v.incomes || {})), spent = {}, under = {}, lims = {};
+  const { limitOf } = finLimits({ incomes, limits: cleanLimits(v.limits), spendRule: cleanRule(v.rule), ruleByMonth: cleanRuleByMonth(v.ruleByMonth) });
+  for (const k in spending) if (spending[k].length) { const mk = k.slice(0, 7); spent[k] = finSpent(spending[k]); under[k] = spent[k] <= (lims[mk] ??= limitOf(+k.slice(0, 4), +k.slice(5, 7) - 1)); }
+  const rates = await rawStore.get(FX_RATES_KEY).then((r) => JSON.parse(r.value)).catch(() => null), usd = Number(rates && rates.usdt);
+  return { sides, usd: usd > 1000 ? usd : FX_DEFAULT.IDR,
+           fin: { spent, under, inc: Object.entries(incomes).flatMap(([mk, l]) => l.map((it) => [mk, it.day, it.amount])), goals: cleanGoals(v.goals).map((g) => ({ id: String(g.id), name: g.name, target: g.target, saved: g.deposits.reduce((a, d) => a + d.amount, 0) })) } };
+};
 
 // Project: the one he is in, over its moving picture: its name, how far in, why, and its goals to tick right here
 const DgHProj = ({ r, info, x, still }) => {
@@ -13757,7 +14206,7 @@ const DgHProj = ({ r, info, x, still }) => {
       <DgEmpty icon="flag" text="What is your next chapter?" sub={r.w >= 200 && r.h >= 150 ? "New Year's resolutions, getting fit, saving up: name it, add goals, and watch it move." : null}>{r.h >= 120 && <button className="wd-btn" onClick={open}>Start a project</button>}</DgEmpty>
     </div>
   );
-  const p = h.projects[off % n], a = hlProjectAt(h, p, todayKey), hue = scnHue(p.look === "own" ? p.scene : SCN[p.look]);
+  const p = h.projects[off % n], a = hlProjectAt(h, p, todayKey, x.ox), hue = scnHue(p.look === "own" ? p.scene : SCN[p.look]);
   const wide = r.w >= 520, lw = wide ? Math.round(r.w * 0.46) : r.w, size = dgPxSize(p.name, { w: lw }, r.h >= 220 ? 40 : 24);
   const on = dgPlan(r, [["head", DGH.head], ["name", size + 6], ["word", DGH.sub], ["bar", 26], ["why", p.why && lw >= 200 ? 38 : 0]]);
   const rows = wide ? dgRows(r.h - DGH.head - r.g, 38) : dgRows(on.rest, 38);
@@ -13769,7 +14218,7 @@ const DgHProj = ({ r, info, x, still }) => {
       {shown.map((q) => (
         <div key={q.g.id} className={`wd-row wd-trow pj-g${q.on ? " on" : ""}`}>
           <HlGoalMark a={q} hue={hue} onTick={() => api.current.go("ptick", [p.id, q.g.id])} onStep={(d) => api.current.go("pstep", [p.id, q.g.id, d])} />
-          <span className="wd-rt"><b title={q.g.text}>{q.g.text}</b></span>
+          <span className="wd-rt"><b title={`${q.g.text}. ${hlGoalSay(q.g)}`}>{q.g.text}</b></span>
           {lw >= 200 && <span className="wd-rv">{hlGoalWord(q)}</span>}
         </div>
       ))}
@@ -13794,30 +14243,41 @@ const DgHProj = ({ r, info, x, still }) => {
   );
 };
 
-// Quotes: his own lines first, then the app's in an order that is new each day; another every HL_QUOTE_MS, or on a press.
-// The words are set as big as the room takes, and a line too long for a small box waits for a bigger one
-const HL_QUOTE_MS = 45000;
-const hlQuoteFit = (t, w, room) => [34, 30, 26, 22, 19, 16, 14].find((s) => {
+/* Quotes: one line a day (31 December 2026, his words: "i want every day to be a different quote"). The app's lines have
+   one order for good (hlYear), so a line comes back only once every other has had its day, never on the same picture nor by
+   the same person as the day before; every third day is one of his own, when he has any. An arrow looks at others, his first;
+   the next day starts on its own line again.
+   The words are set as big as the room takes; a line too long for a small box leaves its day there to one that fits */
+const hlQuoteFit = (t, w, room) => [34, 30, 26, 22, 19, 16, 14, 13].find((s) => {
   const per = Math.floor(w / (s * 0.54));
   let lines = 1, at = 0;
   for (const word of t.split(" ")) { if (word.length > per) return false; if (at && at + 1 + word.length > per) { lines++; at = word.length; } else at += (at ? 1 : 0) + word.length; }
   return lines * s * 1.24 <= room;
 }) || 0;
 const hlShuffle = (list, seed) => { const r = scnRnd((Math.abs(seed) % 9999) * 211 + 7), a = list.slice(); r(); r(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const hlYear = scnOnce(() => {
+  const left = hlShuffle(HL_QUOTES, 7), out = [];
+  while (left.length) { const p = out[out.length - 1], i = left.findIndex((q) => !p || (q[3] !== p[3] && q[1] !== p[1])); out.push(left.splice(Math.max(0, i), 1)[0]); }
+  return out;
+});
+// the lines for day `d` in a box: that day's first, then his own, then the ones to come. `fit` gives a line's size, 0 when it is too long
+const hlDayLines = (own, d, fit) => {
+  const year = hlYear(), n = year.length, i = ((d % n) + n) % n;
+  const his = own.map((q) => ({ t: q.t, by: q.by, of: "", look: scnFor(q.t), s: fit(q.t) })), app = year.map(([t, by, of, look], k) => ({ t, by, of, look, k, s: fit(t) }));
+  const ok = app.filter((q) => q.s), day = his.length && d % 3 === 0 ? his[(((d / 3) % his.length) + his.length) % his.length] : app[i];
+  if (!ok.length) return [{ ...app.slice().sort((a, b) => a.t.length - b.t.length)[0], s: 13 }];
+  let one = day.s ? day : null;
+  for (let j = 0; !one && j < 4; j++) { const q = ok[(i + j * Math.floor(ok.length / 3)) % ok.length], far = Math.abs(q.k - i); if (Math.min(far, n - far) > 2 || ok.length < 8) one = q; }
+  return [one || ok[0], ...his.filter((q) => q.s), ...app.slice(i).concat(app.slice(0, i)).filter((q) => q.s)].filter((q, k, a) => a.findIndex((o) => o.t === q.t) === k);
+};
 const DgHQuote = ({ r, info, x, still }) => {
   const { h, todayKey, api } = x, man = r.h >= 130 && r.w >= 200, own = r.h >= 200;      // own: room of his own under the words
   const list = useMemo(() => {
-    const room = r.h - DGH.head - 3 * r.g - 18 - (own ? 62 : 0);
-    const all = [...h.quotes.map((q) => [q.t, q.by, "", scnFor(q.t)]), ...hlShuffle(HL_QUOTES, hlDays("2026-01-01", todayKey)).filter(([t]) => !h.quotes.some((o) => o.t === t))].map(([t, by, of, look]) => ({ t, by, of, look, s: hlQuoteFit(`“${t}”`, r.w, room) }));
-    const fit = all.filter((q) => q.s);
-    return fit.length ? fit : [{ ...all.slice().sort((a, b) => a.t.length - b.t.length)[0], s: 14 }];
+    const room = r.h - DGH.head - 3 * r.g - 18 - (own ? 62 : 0), d = hlDays("2026-01-01", todayKey);
+    return hlDayLines(h.quotes, d, (t) => hlQuoteFit(`“${t}”`, r.w, room));
   }, [h.quotes, todayKey, r.w, r.h]);
   const [at, setAt] = useState(0);
-  useEffect(() => {
-    if (still) return undefined;
-    const t = setInterval(() => { if (!scnRest.on && document.visibilityState === "visible") setAt((i) => i + 1); }, HL_QUOTE_MS);
-    return () => clearInterval(t);
-  }, [still, at]);
+  useEffect(() => setAt(0), [todayKey]);
   const q = list[at % list.length], by = q.by, look = SCN[q.look] ? q.look : scnFor(q.t);
   return (
     <div className="wd-scn" data-dk="" data-nc="" style={{ "--pc": scnHue(SCN[look]) }}>
@@ -17745,16 +18205,16 @@ const HL_LIFTS = ["Bench press", "Incline bench press", "Overhead press", "Later
 // projects (31 December 2026): a name, why, the time it runs, the picture it stands on and its goals. A goal is ticked, or
 // counted by him (n of `of`), or counted by the app from what he logs: gym sessions, days at the step goal, the diet goal
 const HL_PROJ_MAX = 12, HL_GOAL_MAX = 60;
-const HL_LOOKS = ["road", "run", "chart", "peaks", "sea", "sail", "space", "storm", "fire", "gym", "ring", "win", "race", "city", "bloom", "snow"];
+const HL_LOOKS = ["road", "run", "chart", "peaks", "sea", "sail", "space", "storm", "fire", "gym", "ring", "win", "race", "city", "bloom", "snow", "forest", "autumn", "desert", "castle", "temple", "balloon", "camp", "beacon"];
 // what a picture of his own may be made of, in the order the maker shows it (the drawings: SCN_STRIP and the rest)
-const HL_SKIES = ["hour", "dawn", "day", "dusk", "night", "sea", "peaks", "space", "storm", "ember", "gold", "city", "bloom", "iron", "ring", "chart"];
+const HL_SKIES = ["hour", "dawn", "day", "dusk", "night", "sea", "peaks", "space", "storm", "ember", "gold", "city", "bloom", "iron", "ring", "chart", "forest", "sand", "amber"];
 const HL_PARTS = {
   light: ["", "auto", "sun", "moon", "big", "planet", "bolt"],
-  far: ["", "clouds", "stars", "hills", "range", "skyline", "sea1", "crowd", "specks"],
-  mid: ["", "trees", "hills", "towers", "range", "stars2", "sea2", "candles", "blaze", "fence", "racks", "ropes"],
-  front: ["", "path", "street", "track", "grass", "snowy", "foot", "sea3", "flames", "floor", "mat"],
-  air: ["", "rain", "snow", "embers", "petals", "confetti"],
-  who: ["", "walk", "run", "lift", "box", "car", "boat", "rocket", "eagle", "tree", "cup"],
+  far: ["", "clouds", "stars", "hills", "range", "skyline", "sea1", "crowd", "specks", "firs2", "dunes"],
+  mid: ["", "trees", "hills", "towers", "range", "stars2", "sea2", "candles", "blaze", "fence", "racks", "ropes", "firs", "oaks", "dunes2", "castle", "temple"],
+  front: ["", "path", "street", "track", "grass", "snowy", "foot", "sea3", "flames", "floor", "mat", "leafy", "sand", "stone", "rocks"],
+  air: ["", "rain", "snow", "embers", "petals", "confetti", "leaves", "flies"],
+  who: ["", "walk", "run", "lift", "box", "car", "boat", "rocket", "eagle", "tree", "cup", "knight", "monk", "deer", "camel", "balloon", "camp", "beacon"],
 };
 const HL_MOVES = { strip: ["left", "right", "hop", "still"], air: ["left", "right", "still"], body: ["still", "float", "sway", "pulse", "cross"] };
 const hlCleanScene = (s) => {
@@ -17771,12 +18231,19 @@ const hlCleanScene = (s) => {
   }
   return out;
 };
-const HL_GOAL_KINDS = ["tick", "count", "gym", "steps", "kg"];
+const HL_GOAL_KINDS = ["tick", "count", "gym", "steps", "sleep", "hand", "kg", "gmonth", "gday", "profit", "risk", "left", "limit", "saved"];
+// the goals counted from the trading sides (`side`: one of them, or all together in rupiah) and from finance (`ref`: the
+// savings goal it follows). 31 December 2026, his words: "that also links up with … the trading app. this applies to crypto
+// and stocks as well. and the other checklists also links up with everything else"
+const HL_GOAL_TRADE = ["gmonth", "gday", "profit", "risk"], HL_GOAL_FIN = ["left", "limit", "saved"], HL_GOAL_SIDES = ["all", "crypto", "idx", "fx"];
+const hlGoalLinked = (g) => HL_GOAL_TRADE.includes(g.kind) || HL_GOAL_FIN.includes(g.kind);
+const HL_NIGHT = 420;      // a full night, in minutes
 const hlCleanProjects = (list) => (Array.isArray(list) ? list : []).filter((p) => p && p.id && hlText(p.name, 40).trim()).slice(0, HL_PROJ_MAX).map((p) => {
   const from = hlDayOk(p.from) ? p.from : "", scene = hlCleanScene(p.scene);
   return { id: String(p.id), name: hlText(p.name, 40), why: hlText(p.why, 160), look: HL_LOOKS.includes(p.look) || (p.look === "own" && scene) ? p.look : "road", ...(scene ? { scene } : {}), from, by: hlDayOk(p.by) && p.by > from ? p.by : "",
            goals: (Array.isArray(p.goals) ? p.goals : []).filter((g) => g && g.id && hlText(g.text, 120).trim()).slice(0, HL_GOAL_MAX).map((g) => ({
-             id: String(g.id), text: hlText(g.text, 120), kind: HL_GOAL_KINDS.includes(g.kind) ? g.kind : "tick", of: hlNum(g.of, 1, 1e12) || 1, n: hlNum(g.n, 0, 1e12) || 0, ...(hlDayOk(g.done) ? { done: g.done } : {}) })),
+             id: String(g.id), text: hlText(g.text, 120), kind: HL_GOAL_KINDS.includes(g.kind) ? g.kind : "tick", of: hlNum(g.of, 1, 1e12) || 1, n: hlNum(g.n, 0, 1e12) || 0, ...(hlDayOk(g.done) ? { done: g.done } : {}),
+             ...(HL_GOAL_TRADE.includes(g.kind) ? { side: HL_GOAL_SIDES.includes(g.side) ? g.side : "all" } : {}), ...(g.kind === "saved" ? { ref: hlText(g.ref, 60) } : {}) })),
            ...(p.test ? { test: true } : {}) };
 });
 const hlCleanQuotes = (list) => (Array.isArray(list) ? list : []).filter((q) => q && q.id && hlText(q.t, 240).trim()).slice(0, 200).map((q) => ({ id: String(q.id), t: hlText(q.t, 240), by: hlText(q.by, 60) }));
@@ -17786,9 +18253,58 @@ const hlQuoteLine = (raw) => {
   const bare = (t) => t.trim().replace(/^["“”']+|["“”']+$/g, "").trim();
   return m ? { t: bare(m[1]).slice(0, 240), by: m[2].trim().slice(0, 60) } : { t: bare(s).slice(0, 240), by: "" };
 };
+/* What the goals read of one trading side: what each day came to, and for each month whether the risk was kept: every trade
+   has its risk (forex: its stop) written down, and no loss went past it. A risk is a share of the account as it stood that
+   morning, so with no deposit logged only the writing down can be checked. A tenth over is let through (fees, slippage) */
+const hlTradeSums = (trades, deps, fx) => {
+  const day = {}, kept = {};
+  let bal = 0;
+  for (const k of [...new Set([...Object.keys(trades), ...Object.keys(deps)])].sort()) {
+    bal += (deps[k] || []).reduce((a, d) => a + d.amt, 0);
+    const list = trades[k] || [], mk = k.slice(0, 7);
+    if (!list.length) continue;
+    const had = Object.keys(deps).some((q) => q <= k);
+    for (const t of list) {
+      const way = t.side === "short" ? -1 : 1, worst = fx && t.open && t.sl ? Math.abs(t.open - t.sl) * 1.1 : 0;
+      const ok = fx ? !!t.sl && (t.pnl >= 0 || !t.open || !t.close || (t.open - t.close) * way <= worst) : !!t.risk && (t.pnl >= 0 || !had || bal <= 0 || -t.pnl <= (bal * t.risk * 1.1) / 100);
+      kept[mk] = kept[mk] !== false && ok;
+    }
+    day[k] = list.reduce((a, t) => a + t.pnl, 0);
+    bal += day[k];
+  }
+  return { day, kept };
+};
+// a goal counted from another side. `ox`: { sides: { crypto, idx, fx } as above, usd: rupiah for a dollar, fin: { spent, under, inc, goals } }
+const hlLinkAt = (g, ox, from, end, today) => {
+  const inn = (k) => k >= from && k <= end, n = (v, say) => ({ g, v, of: g.of, frac: Math.max(0, Math.min(1, v / g.of)), on: v >= g.of, ...(say ? { say } : {}) });
+  if (!ox) return n(0, "…");
+  if (HL_GOAL_TRADE.includes(g.kind)) {
+    const which = g.side === "all" ? ["crypto", "idx", "fx"] : [g.side], day = {}, kept = {};
+    for (const w of which) {
+      const q = ox.sides[w] || { day: {}, kept: {} }, k1 = g.side === "all" && w !== "idx" ? ox.usd : 1;
+      for (const k in q.day) if (inn(k)) day[k] = (day[k] || 0) + q.day[k] * k1;
+      for (const mk in q.kept) kept[mk] = kept[mk] !== false && q.kept[mk];
+    }
+    if (g.kind === "gday") return n(Object.values(day).filter((v) => v > 0).length);
+    if (g.kind === "profit") return n(Object.values(day).reduce((a, v) => a + v, 0));
+    const month = {}, over = today.slice(0, 7);      // (a month counts once it is over: a green one can still turn)
+    for (const k in day) if (k.slice(0, 7) < over) month[k.slice(0, 7)] = (month[k.slice(0, 7)] || 0) + day[k];
+    return n(Object.keys(month).filter((mk) => (g.kind === "risk" ? kept[mk] : month[mk] > 0)).length);
+  }
+  const F = ox.fin;
+  if (g.kind === "limit") return n(Object.keys(F.under).filter((k) => inn(k) && F.under[k]).length);
+  if (g.kind === "saved") {
+    const q = F.goals.find((o) => o.id === g.ref);
+    return q ? { g, v: q.saved, of: q.target, frac: q.target > 0 ? Math.max(0, Math.min(1, q.saved / q.target)) : 0, on: q.target > 0 && q.saved >= q.target } : { g, v: 0, of: 0, frac: 0, on: false, say: "Goal not found" };
+  }
+  // (an income with no day of its own counts from the first of its month, or from the project's start in that month)
+  const at = (mk, d) => (d ? `${mk}-${String(d).padStart(2, "0")}` : mk === from.slice(0, 7) ? from : `${mk}-01`);
+  return n(F.inc.reduce((a, [mk, d, amt]) => a + (inn(at(mk, d)) ? amt : 0), 0) - Object.keys(F.spent).reduce((a, k) => a + (inn(k) ? F.spent[k] : 0), 0));
+};
 // where one goal stands: how many (v) of how many, the share, and whether it is reached. Only days inside the project count
-const hlGoalAt = (h, p, g, today) => {
+const hlGoalAt = (h, p, g, today, ox) => {
   const end = p.by && p.by < today ? p.by : today, inn = (k) => k >= p.from && k <= end;
+  if (hlGoalLinked(g)) return hlLinkAt(g, ox, p.from, end, today);
   if (g.kind === "tick") return { g, v: g.done ? 1 : 0, of: 1, frac: g.done ? 1 : 0, on: !!g.done };
   if (g.kind === "kg") {
     const q = h.goal, kg = q ? hlWeightOn(h, today) : 0, far = q ? Math.abs(q.start - q.target) : 0;
@@ -17796,12 +18312,13 @@ const hlGoalAt = (h, p, g, today) => {
     const frac = Math.max(0, Math.min(1, (q.start - kg) / (q.start - q.target)));
     return { g, v: Math.round(frac * 100), of: 100, frac, on: frac >= 1, say: `${hlKg(kg)} → ${hlKg(q.target)} kg` };
   }
-  const v = g.kind === "gym" ? h.gym.filter((s) => inn(s.day)).length : g.kind === "steps" ? Object.keys(h.steps).filter((k) => inn(k) && h.steps[k] >= h.profile.steps).length : g.n;
+  const v = g.kind === "gym" ? h.gym.filter((s) => inn(s.day)).length : g.kind === "steps" ? Object.keys(h.steps).filter((k) => inn(k) && h.steps[k] >= h.profile.steps).length
+    : g.kind === "sleep" ? Object.keys(h.sleep).filter((k) => inn(k) && hlSleepMin(h.sleep[k]) >= HL_NIGHT).length : g.kind === "hand" ? h.asg.filter((a) => a.done && inn(a.due)).length : g.n;
   return { g, v, of: g.of, frac: Math.min(1, v / g.of), on: v >= g.of };
 };
 // a project as a whole: its goals, how many are reached, their average in %, and where today is in its time
-const hlProjectAt = (h, p, today) => {
-  const goals = p.goals.map((g) => hlGoalAt(h, p, g, today)), wait = p.from ? hlDays(today, p.from) : 0;
+const hlProjectAt = (h, p, today, ox) => {
+  const goals = p.goals.map((g) => hlGoalAt(h, p, g, today, ox)), wait = p.from ? hlDays(today, p.from) : 0;
   const word = wait === 1 ? "Starts tomorrow" : wait > 1 ? `Starts in ${wait} days` : p.by && today > p.by ? "Finished" : p.from ? `Day ${hlDays(p.from, today) + 1}${p.by ? ` of ${hlDays(p.from, p.by) + 1}` : ""}` : "Under way";
   const done = goals.filter((q) => q.on).length;      // (100 only once every goal is reached: 199 of 200 rounds up to it)
   return { goals, done, pct: goals.length ? Math.min(done === goals.length ? 100 : 99, Math.round((goals.reduce((s, q) => s + q.frac, 0) / goals.length) * 100)) : 0, word };
@@ -20090,10 +20607,24 @@ const hlAsgSay = (r) => [r.due && `${hlNice(r.due)} ${r.due.slice(0, 4)}`, r.at 
      gives its weighting to an assessment alone in it, and its kind (Presentation, Exam, Quiz, Project).
    Column headings, a month or "next week" on its own and the page's big title are left out. A weight written in the title,
    "(25%)" or "[15%]", is taken out of it. Tested on his pictures: tools/ocr/fixtures (npm run test-ocr) */
+// small slips of the reading put right (1 January 2027): a letter for a digit inside a time ("1O:00", "l3:00"), "prn" / "prs"
+// for "pm", and a day read with an accent ("Thư, 12 Nov")
+const hlOcrFix = (raw) => {
+  const t = String(raw || "").replace(/\s+/g, " ").trim()
+    .replace(/(?<![A-Za-z0-9])([\dOoQIl|]{1,2})([:.])([\dOoQIl|]{2})(?=$|[^A-Za-z0-9]|\s?[ap]\.?[mr])/g, (m, a, c, b) => (/\d/.test(c === ":" ? m : a) ? `${a}${c}${b}`.replace(/[OoQ]/g, "0").replace(/[Il|]/g, "1") : m))
+    .replace(/(\d)\s?([ap])(?:rn|rs|n)\b/gi, "$1$2m");
+  const flat = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return flat !== t && hlOcrDay(t) < 0 && hlOcrDay(flat) >= 0 ? flat : t;
+};
+// said of an assignment by the page that lists it: when it opened (not its due date), and Moodle's line under each title
+// ("Assignment is due · BTW1042")
+const HL_ASG_OPEN = /^(opened|opens|available|released?|dibuka)\b/i;
+const HL_ASG_ISDUE = /\s*\b(?:assignment|quiz|activity|forum|lesson|test|workshop)\s+(?:is due|closes)\b\s*(?:[·•|\-–]\s*(.*))?$/i;
+const HL_ASG_TAIL = new RegExp(`^(.{3,}?)[\\s\\-–—·:|,(]+((?:due|deadline)\\b.*|(?:(?:${HL_WD_RE})[ ,]+)?\\d{1,2}(?:st|nd|rd|th)?[ ,\\-]*(?:${HL_MON_RE})\\b.*|\\d{1,2}\\/\\d{1,2}\\/\\d{2,4}.*)$`, "i");
 const HL_ASG_HEADS = /^(assessments?( structure| tasks?)?|weighting|weight(ing)?|due( dates?)?|title|name|deadlines?|upcoming|status|marks?|grades?|description|type|tasks?|next week|this week|today|tomorrow|overdue|\d+ days?)$/i;
 const hlAsgReadMany = (raw, now = new Date()) => {
   const L = (Array.isArray(raw) ? raw : []).filter((o) => o && typeof o.t === "string" && o.t.trim())
-    .map((o) => ({ t: o.t.trim().replace(/\s+/g, " "), x: +o.x || 0, y: +o.y || 0, w: +o.w || 0, h: +o.h || 0.02 }))
+    .map((o) => ({ t: hlOcrFix(o.t), x: +o.x || 0, y: +o.y || 0, w: +o.w || 0, h: +o.h || 0.02 })).filter((o) => !HL_ASG_OPEN.test(o.t))
     .sort((a, b) => a.y - b.y || a.x - b.x);
   if (!L.length) return [];
   const hs = L.map((o) => o.h).sort((a, b) => a - b), mh = hs[hs.length >> 1] || 0.02;
@@ -20107,6 +20638,8 @@ const hlAsgReadMany = (raw, now = new Date()) => {
     let t = it.text.join(" ").replace(/\s+/g, " ").replace(/^[|│¦┃▌]+\s*/, "").trim(), weight = it.weight, cls = "";   // (a card's coloured bar is read as "|")
     const w = /\s*[(\[]\s*(\d{1,3}(?:[.,]\d+)?)\s*%\s*[)\]]\s*/.exec(t);
     if (w) { if (weight == null) weight = Number(w[1].replace(",", ".")); t = (t.slice(0, w.index) + " " + t.slice(w.index + w[0].length)).trim(); }
+    const due = HL_ASG_ISDUE.exec(t), code = due && /\b([A-Z]{2,5})\s?(\d{3,4}[A-Z]?)\b/.exec(due[1] || "");
+    if (due && due.index > 0) { t = t.slice(0, due.index); if (code) cls = code[1] + code[2]; }
     const c = /^([A-Z]{2,5})\s?(\d{3,4}[A-Z]?)\s*[:\-–—]\s*/.exec(t);
     if (c) { cls = c[1] + c[2]; t = t.slice(c[0].length); }
     t = t.replace(/^[\s\-–—:•·]+|[\s\-–—:•·,]+$/g, "");
@@ -20114,6 +20647,11 @@ const hlAsgReadMany = (raw, now = new Date()) => {
     const kind = /present/i.test(g) ? "talk" : /\bexam/i.test(g) ? "exam" : /\bquiz/i.test(g) ? "quiz" : /\bproject/i.test(g) ? "project" : "";
     return { title: t.slice(0, 120), ...(cls ? { cls } : {}), due: it.due, ...(it.at ? { at: it.at } : {}), ...(weight != null && weight > 0 && weight <= 100 ? { weight } : {}), ...(kind ? { kind } : {}) };
   };
+  // "Essay draft - due 20 Nov, 23:59" in one line: its title, and its date as a line under it
+  for (const o of [...L]) {
+    const m = dated(o) ? null : HL_ASG_TAIL.exec(o.t), d = m && { ...o, t: m[2].replace(/[)\]]+$/, ""), y: o.y + o.h * 0.9, r: undefined }, r = d && dated(d);
+    if (r && r.due && !r.rel) { o.t = m[1]; L.splice(L.indexOf(o) + 1, 0, d); }
+  }
   const texts = L.filter((o) => !dated(o) && pct(o) == null && !head(o));
   const dates = L.filter((o) => dated(o));
   const x0 = Math.min(...texts.map((o) => o.x), 1);
@@ -20151,6 +20689,19 @@ const hlAsgReadMany = (raw, now = new Date()) => {
       out.push(it); if (group) group.items.push(it);
     }
     for (const g of groups) if (g.items.length === 1 && g.weight != null && g.items[0].weight == null) g.items[0].weight = g.weight;
+  } else if (dates.length && dates.every((o) => dated(o).due) && dates.every((o) => dated(o).at || /\b(due|deadline)\b/i.test(o.t))
+             && L.some((o) => !dated(o) && pct(o) == null && !HL_ASG_HEADS.test(o.t.replace(/[:.]$/, "")) && o.y < dates[0].y && (dates.length === 1 || dates[0].y - o.y - o.h < mh * 2.5))) {
+    // a list the other way up (Canvas, Classroom; 1 January 2027, each title took the next one's date): every date is whole and
+    // stands under its title, so a date takes the lines close above it, back to the date before; the page's one big title
+    // when it is alone on it
+    dates.forEach((d, i) => {
+      const from = i ? dates[i - 1].y + dates[i - 1].h * 0.5 : -1, text = [];
+      let y = d.y;
+      for (const o of texts.filter((q) => q.y >= from && q.y < d.y).reverse()) { if (y - o.y - o.h > Math.max(o.h, mh) * (text.length ? 0.8 : 2.5)) break; text.unshift(o.t); y = o.y; }
+      if (!text.length && dates.length === 1) { const big = L.filter((o) => o.y < d.y && !dated(o) && pct(o) == null && !HL_ASG_HEADS.test(o.t.replace(/[:.]$/, ""))).sort((a, b) => b.h - a.h)[0]; if (big) text.push(big.t); }
+      const w = L.find((o) => pct(o) != null && o.y > from && Math.abs(o.y - d.y) < mh * 3);
+      out.push({ text, due: dated(d).due, at: dated(d).at, weight: w ? pct(w) : undefined });
+    });
   } else {
     // a list: date headings, time lines, the titles under them
     let day = null, cur = null, lastY = 0;
@@ -20294,7 +20845,7 @@ const HlAsg = ({ a, classes, lib, mine, week1, api, onClose }) => {
     const lines = res.lines.map((o) => (o && typeof o.t === "string" ? o.t.trim() : "")).filter(Boolean);
     if (!lines.length) { tell("No words found in that picture"); return; }
     // (since the assignment reader, 5 November 2026: a picture of several, the one whose title and class are this one's)
-    const many = hlAsgReadMany(res.lines, new Date());
+    const many = hlAsgReadMany(hlOcrStraight(res.lines, res.W, res.H), new Date());
     if (many.length) {
       const words = (t) => new Set(String(t || "").toLowerCase().match(/[a-z0-9]{3,}/g) || []), mine = words(`${a.title} ${a.sub || ""}`);
       const code = (a.cls || "").toLowerCase().replace(/[\s:_-]+/g, "");
@@ -20617,7 +21168,7 @@ const hlReadShotFile = async (f) => {
   try { res = await window.flowHealth.ocr(new Uint8Array(await f.arrayBuffer()), (f.name || "").split(".").pop() || (f.type || "").split("/")[1] || "png"); } catch (e) { res = null; }
   if (!res || res.error || !Array.isArray(res.lines)) return { err: "The picture couldn't be read" };
   if (!res.lines.length) return { err: "No words found in that picture" };
-  return { lines: res.lines };
+  return { lines: hlOcrStraight(res.lines, res.W, res.H) };
 };
 // the card: what is overdue, then what is coming up, soonest first; what is done folded away under them
 // is an assignment one of this class's: the same name, or the same course code ("BTW1042" is "BTW1042: Tutorial 10"'s)
@@ -20866,7 +21417,7 @@ const hlOcrRoom = (s) => String(s).replace(/_+/g, " ").replace(/[^a-z0-9)]+$/i, 
 // (a day heading with its date, "Mon, 9 Nov" or "Tuesday 10 November", is a day: its month is left out with the day's name,
 // 5 November 2026, his university app's week as a list; it was text, and the list's classes had no day to go under)
 const hlOcrLine = (o) => {
-  const t = String(o.t || "").replace(/\s+/g, " ").trim(), day = hlOcrDay(t);
+  const t = hlOcrFix(o.t), day = hlOcrDay(t);
   // an hour's row of a sheet, written "8-9" or "12-1" (only as the whole text: the hours, an hour or two apart)
   const hr = t.replace(/[–—−~]/g, "-").match(/^(\d{1,2})\s*-\s*(\d{1,2})$/);
   const times = hr && +hr[1] <= 24 && +hr[2] <= 24 && [1, 2, 3].includes((+hr[2] - +hr[1] + 24) % 12)
@@ -21187,7 +21738,8 @@ const hlOcrSkew = (pts, hgt) => {
 // (first the slope of the long lines, when they agree: the reading's corners are right for those, and a list, one line
 // a row, lines up the same at any angle)
 const hlOcrSkewLong = (lines) => {
-  const long = lines.filter((o) => Array.isArray(o.q) && o.q.length === 8 && o.q[2] - o.q[0] > 150);
+  // (long for its height: a short word's corners have no slope, whatever size the picture is)
+  const wide = (n, k) => lines.filter((o) => Array.isArray(o.q) && o.q.length === 8 && o.q[2] - o.q[0] > Math.max(n, k * (o.q[7] - o.q[1]))), long = wide(50, 6).length >= 2 ? wide(50, 6) : wide(150, 0);
   const sl = long.map((o) => (Math.atan2(o.q[3] - o.q[1], o.q[2] - o.q[0]) * 180) / Math.PI).filter((v) => Math.abs(v) > 0.5).sort((a, b) => a - b);
   return sl.length >= 2 && sl.length >= long.length * 0.5 && sl[sl.length - 1] - sl[0] < 2 ? sl[Math.floor(sl.length / 2)] : 0;
 };
@@ -22333,13 +22885,24 @@ const HlDate = ({ value, after = "", clear, onKeep, ...rest }) => {
   return <input className="jr-in" type="date" {...rest} value={v ?? value} onBlur={() => setV(null)}
                 onChange={(e) => { const t = e.target.value; setV(t); if (t ? isoDay(t) !== null && t > after : clear) onKeep(t); }} />;
 };
-const HL_GOAL_PICK = [["tick", "Tick off", "Done once, ticked by you"], ["count", "Count", "Counted by you, up to a number"], ["gym", "Gym", "Counts the gym sessions you log"], ["steps", "Steps", "Counts the days at your step goal"], ["kg", "Weight", "Follows your diet goal"]];
-const HL_GOAL_TEXT = { gym: (n) => `Train ${n} times`, steps: (n) => `Reach my step goal on ${n} days`, kg: () => "Reach my weight goal" };
+// how a goal is counted: who counts it, then what
+const HL_GOAL_PICK = {
+  me: ["By me", [["tick", "Tick off", "Done once, ticked by you"], ["count", "Count", "Counted by you, up to a number"]]],
+  body: ["Health", [["gym", "Gym", "The gym sessions you log"], ["steps", "Steps", "The days at your step goal"], ["sleep", "Sleep", "The nights of 7 hours or more"], ["kg", "Weight", "Follows your diet goal"], ["hand", "Assignments", "The ones you mark done"]]],
+  trade: ["Trading", [["gmonth", "Green months", "The months that end in profit"], ["gday", "Green days", "The days in profit"], ["profit", "Profit", "What your trades add up to"], ["risk", "Risk kept", "The months you kept to your risk on every trade"]]],
+  money: ["Finance", [["left", "Money left", "Income less spending"], ["limit", "Under limit", "The days at or under your daily limit"], ["saved", "Savings goal", "Follows a goal in Finance"]]],
+};
+const hlGoalFrom = (kind) => Object.keys(HL_GOAL_PICK).find((k) => HL_GOAL_PICK[k][1].some(([id]) => id === kind));
+const HL_IN = { all: "", crypto: " in crypto", idx: " in stocks", fx: " in forex" };
+const HL_GOAL_TEXT = { gym: (n) => `Train ${n} times`, steps: (n) => `Reach my step goal on ${n} days`, kg: () => "Reach my weight goal", sleep: (n) => `Sleep 7 hours on ${n} nights`, hand: (n) => `Hand in ${n} assignments`,
+  gmonth: (n, w) => `${n} green months${w}`, gday: (n, w) => `${n} green days${w}`, profit: (n, w) => `Make ${n}${w}`, risk: (n, w) => `Keep my risk for ${n} months${w}`, left: (n) => `Keep ${n} of what I earn`, limit: (n) => `${n} days under my limit`, saved: (n) => n };
+// a goal's words when he leaves them to the app
+const hlGoalAuto = (g, pot) => (HL_GOAL_TEXT[g.kind] ? HL_GOAL_TEXT[g.kind](g.kind === "saved" ? pot || "" : hlGoalCash(g) ? hlGoalNum(g, g.of) : hlFmt(g.of), HL_IN[g.side] || "") : "");
 /* A project's moving picture, chosen or made (31 December 2026): ready-made ones to press (each plays under the pointer), or
    his own from the same parts: Basic is a row of choices for each thing and one speed; Advanced takes one part at a time, what
    it is, how it moves, how fast, where and how strong. The picture above shows every change at once. Changing anything on a
    ready-made one makes a copy of it, his own ("Mine"), so the ready-made ones stay as they are */
-const HL_WORLDS = [["road", "Countryside"], ["city", "City"], ["peaks", "Mountains"], ["snow", "Snowfield"], ["sea", "Sea"], ["bloom", "Meadow"], ["chart", "Candles"], ["space", "Stars"], ["fire", "Fire"], ["race", "Race track"], ["gym", "Gym"], ["ring", "Arena"]];
+const HL_WORLDS = [["road", "Countryside"], ["city", "City"], ["peaks", "Mountains"], ["snow", "Snowfield"], ["sea", "Sea"], ["bloom", "Meadow"], ["chart", "Candles"], ["space", "Stars"], ["fire", "Fire"], ["race", "Race track"], ["gym", "Gym"], ["ring", "Arena"], ["forest", "Forest"], ["autumn", "Autumn wood"], ["desert", "Desert"], ["castle", "Castle"], ["temple", "Temple"], ["beacon", "Coast"]];
 const HL_PARTS_SAY = [["sky", "Sky"], ["light", "Light"], ["far", "Far"], ["mid", "Middle"], ["front", "Front"], ["air", "Weather"], ["who", "Figure"]];
 const HL_PART_OF = { light: SCN_LIGHT, far: SCN_STRIP, mid: SCN_STRIP, front: SCN_STRIP, air: SCN_AIR, who: SCN_WHO };
 const HL_NONE = { light: "None", far: "Nothing", mid: "Nothing", front: "Nothing", air: "Clear", who: "Nobody" };
@@ -22407,7 +22970,7 @@ const HlScene = ({ look, own, sc, mode, setMode, onLook, onEdit }) => {
     </div>
   );
 };
-const HlProject = ({ p, h, today, api, fresh }) => {
+const HlProject = ({ p, h, today, api, ox, fresh }) => {
   // `mine`: his picture while he changes it, kept a moment after the last change (a slider gives one a frame)
   const [mine, setMine] = useState(null), [mode, setMode] = useState("ready"), wait = useRef(null);
   const keep = () => { if (!wait.current) return; clearTimeout(wait.current.t); const { scene } = wait.current; wait.current = null; api.current.projScene(p.id, scene); };
@@ -22419,14 +22982,21 @@ const HlProject = ({ p, h, today, api, fresh }) => {
   const pickLook = (look) => { keep(); setMine(null); api.current.projSet(p.id, { look }); };
   const look = mine ? "own" : p.look, sc = mine || (p.look === "own" ? p.scene : SCN[p.look]);
   const [set, setSet] = useState(!!fresh), [text, setText] = useState(""), [kind, setKind] = useState("tick"), [of, setOf] = useState("");
+  const [side, setSide] = useState("all"), [ref, setRef] = useState(""), [ed, setEd] = useState(null);      // ed: the goal whose way of counting is being changed
   const box = useRef(null), nBox = useRef(null);
-  const a = hlProjectAt(h, p, today), hue = scnHue(sc), count = kind === "count" || kind === "gym" || kind === "steps";
+  const a = hlProjectAt(h, p, today, ox), hue = scnHue(sc), count = kind !== "tick" && kind !== "kg" && kind !== "saved", from = hlGoalFrom(kind), trade = from === "trade", cash = kind === "profit" || kind === "left", usd = hlGoalUsd({ kind, side });
+  const pots = (ox && ox.fin.goals) || [], pot = pots.find((g) => g.id === ref) || pots[0];
+  const clear = () => { setText(""); setOf(""); setEd(null); };
+  const change = (g) => { if (ed === g.id) { clear(); return; } setEd(g.id); setText(g.text === hlGoalAuto(g, (pots.find((o) => o.id === g.ref) || {}).name) ? "" : g.text); setKind(g.kind); setSide(g.side || "all"); setRef(g.ref || ""); setOf(g.kind === "tick" || g.kind === "kg" || g.kind === "saved" ? "" : hlGoalCash(g) && !hlGoalUsd(g) ? grp(String(g.of)).replace(/,/g, ".") : String(g.of)); if (box.current) { box.current.scrollIntoView({ block: "nearest", behavior: "smooth" }); box.current.focus({ preventScroll: true }); } };
   const add = () => {
-    const n = Math.round(Number(of) || 0), t = text.trim() || (HL_GOAL_TEXT[kind] && (n || kind === "kg") ? HL_GOAL_TEXT[kind](hlFmt(n)) : "");
+    const n = cash && !usd ? numOf(of.replace(/\./g, "")) || 0 : Math.round(Number(of) || 0);
     if (count && n < 1) { nudge(nBox.current); return; }
-    if (!t || p.goals.length >= HL_GOAL_MAX) { nudge(box.current); return; }
-    api.current.goalAdd(p.id, { text: t.slice(0, 120), kind, of: count ? n : 1, n: 0 });
-    setText(""); setOf("");
+    if (kind === "saved" && !pot) { nudge(box.current); return; }
+    const t = text.trim() || hlGoalAuto({ kind, side, of: n }, pot && pot.name);
+    if (!t || (!ed && p.goals.length >= HL_GOAL_MAX)) { nudge(box.current); return; }
+    const g = { text: t.slice(0, 120), kind, of: count ? n : 1, side: trade ? side : undefined, ref: kind === "saved" ? pot.id : undefined };
+    if (ed) api.current.goalSet(p.id, ed, g); else api.current.goalAdd(p.id, { ...g, n: 0 });
+    clear();
   };
   const menu = (e) => openCtx(e, [{ icon: "tune", text: set ? "Hide the settings" : "Picture and dates", run: () => setSet((v) => !v) },
     { icon: "animation", text: "Make my own animation", run: () => { setSet(true); setMode("basic"); } }, null,
@@ -22459,23 +23029,27 @@ const HlProject = ({ p, h, today, api, fresh }) => {
             <HlLine value={q.g.text} cls="pj-gt" max={120} label="The goal" need onKeep={(t) => api.current.goalSet(p.id, q.g.id, { text: t })} />
             <span className="hl-tags">
               {q.g.kind === "count" && <input className="jr-in pj-n" inputMode="numeric" aria-label={`${q.g.text}: how many so far`} value={grp(String(q.g.n || ""))} placeholder="0" onChange={(e) => api.current.goalSet(p.id, q.g.id, { n: Number(numIn(ungrp(e), 0)) || 0 })} />}
-              {q.g.kind !== "tick" && <span className="hl-tag" title={HL_GOAL_SAY[q.g.kind]}>{q.g.kind === "count" ? `of ${hlFmt(q.of)}` : hlGoalWord(q)}</span>}
+              <button className={`hl-tag pj-how${ed === q.g.id ? " on" : ""}`} title={`${hlGoalSay(q.g)}. Press to change`} aria-label={`How ${q.g.text} is counted`} onClick={() => change(q.g)}>{q.g.kind === "tick" ? "Tick off" : q.g.kind === "count" ? `of ${hlFmt(q.of)}` : hlGoalWord(q)}</button>
             </span>
             <button className="trash-btn bin-sm hl-x" title="Delete" aria-label={`Delete ${q.g.text}`} onClick={(e) => rowGo(e.currentTarget, () => api.current.goalDel(p.id, q.g.id))}><TrashIcon /></button>
           </div>
         ))}
       </div>
       <div className="hl-add">
-        <input ref={box} className="jr-in hl-add-t" placeholder={HL_GOAL_TEXT[kind] ? "Its words (or leave it to Flow)…" : "Add a goal: what do you want to achieve?"} value={text} maxLength={120} aria-label="Add a goal"
-               onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
-        <SlideSeg cls="hl-rep" value={kind} onPick={setKind} options={HL_GOAL_PICK} />
-        {count && <label className="hl-len">up to<input ref={nBox} className="jr-in" inputMode="numeric" placeholder="100" value={grp(of)} aria-label="How many" onChange={(e) => setOf(numIn(ungrp(e), 0).slice(0, 12))} onKeyDown={(e) => { if (e.key === "Enter") add(); }} /></label>}
-        <button className="hl-plus" onClick={add} aria-label="Add the goal"><span className="msym">add</span></button>
+        <input ref={box} className="jr-in hl-add-t" placeholder={HL_GOAL_TEXT[kind] ? "Its words (or leave it to Flow)…" : "Add a goal: what do you want to achieve?"} value={text} maxLength={120} aria-label={ed ? "The goal" : "Add a goal"}
+               onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); else if (e.key === "Escape" && ed) { e.stopPropagation(); clear(); } }} />
+        <SlideSeg cls="hl-rep" value={from} onPick={(k) => setKind(HL_GOAL_PICK[k][1][0][0])} options={Object.entries(HL_GOAL_PICK).map(([k, [t]]) => [k, t])} />
+        <SlideSeg key={from} cls="hl-rep" value={kind} onPick={(k) => { setKind(k); setOf(""); }} options={HL_GOAL_PICK[from][1]} />
+        {trade && <SlideSeg cls="hl-rep" value={side} onPick={(k) => { setSide(k); if (cash) setOf(""); }} options={[["all", "All", "Crypto, stocks and forex together"], ["crypto", "Crypto"], ["idx", "Stocks"], ["fx", "Forex"]]} />}
+        {kind === "saved" && (pots.length ? <Pick as="div">{pots.map((g) => <button key={g.id} className={`jr-chip${pot === g ? " on" : ""}`} aria-pressed={pot === g} onClick={() => setRef(g.id)}>{g.name}</button>)}</Pick> : <span className="hl-len">No goals in Finance yet: make one there first</span>)}
+        {count && <label className="hl-len">{cash ? (usd ? "up to $" : "up to Rp") : "up to"}<input ref={nBox} className={`jr-in${cash ? " pj-cash" : ""}`} inputMode="numeric" placeholder={cash ? (usd ? "1,000" : "10.000.000") : kind === "gmonth" || kind === "risk" ? "12" : "100"} value={cash && !usd ? of : grp(of)} aria-label={cash ? "How much" : "How many"} onChange={(e) => setOf(cash && !usd ? idrIn(e.target.value) : numIn(ungrp(e), 0).slice(0, 12))} onKeyDown={(e) => { if (e.key === "Enter") add(); }} /></label>}
+        {ed && <button className="bk-btn" onClick={clear}>Cancel</button>}
+        <button className="hl-plus" onClick={add} aria-label={ed ? "Save the goal" : "Add the goal"} title={ed ? "Save the goal" : undefined}><span className="msym">{ed ? "check" : "add"}</span></button>
       </div>
     </section>
   );
 };
-const HlProjects = memo(({ h, today, api }) => {
+const HlProjects = memo(({ h, today, api, ox }) => {
   const [name, setName] = useState(""), [line, setLine] = useState(""), fresh = useRef("");      // the one just started opens on its pictures
   const box = useRef(null), qBox = useRef(null), y = +today.slice(0, 4) + (today.slice(5) >= "12-01" ? 1 : 0);
   const full = h.projects.length >= HL_PROJ_MAX;
@@ -22488,7 +23062,7 @@ const HlProjects = memo(({ h, today, api }) => {
           <span className="pj-start">{[`${y} resolutions`, "Get fit", "Save up"].map((t) => <button key={t} className="jr-chip" onClick={() => add(t)}>{t}</button>)}</span>
         </div>
       )}
-      {h.projects.map((p) => <HlProject key={p.id} p={p} h={h} today={today} api={api} fresh={p.id === fresh.current} />)}
+      {h.projects.map((p) => <HlProject key={p.id} p={p} h={h} today={today} api={api} ox={ox} fresh={p.id === fresh.current} />)}
       <div className="hl-add pj-new">
         <input ref={box} className="jr-in hl-add-t pj-new-t" placeholder={full ? `${HL_PROJ_MAX} projects is the most: delete one first` : "Start another chapter: name your project"} value={name} maxLength={40} aria-label="A new project's name"
                onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
@@ -22497,7 +23071,7 @@ const HlProjects = memo(({ h, today, api }) => {
       <div className="pj-quotes">
         <span className="hl-cap">My lines</span>
         <div className="hl-list">
-          {!h.quotes.length && <div className="hl-empty">Lines of your own come first in the Quotes widget on Home.</div>}
+          {!h.quotes.length && <div className="hl-empty">A line of your own gets its day in the Quotes widget on Home: every third day is one of yours.</div>}
           {h.quotes.map((q) => (
             <div key={q.id} className="hl-todo pj-line">
               <span className="msym" aria-hidden="true">format_quote</span>
@@ -22521,8 +23095,11 @@ const HlProjects = memo(({ h, today, api }) => {
    widgets on top of his Home. After that it is his to change or delete, and it does not come back (`kimchi` in the prefs) */
 const hlIsHis = (who) => USER.id === "main" && !USER.aside && !!who && who.first === "Rassam" && who.last === "Mawardi";
 const hlKimchi = () => ({ id: uid(), name: "Kimchi", why: "2027 is the year I become Kimchi: lean, rich and up.", look: "chart", from: "2027-01-01", by: "2027-12-31",
-  goals: [["Get lean: reach my weight goal", "kg", 1], ["Train 200 times", "gym", 200], ["Reach my step goal on 250 days", "steps", 250], ["Green trading months", "count", 12],
-          ["Stick to my risk on every trade for a month", "tick", 1], ["Hit my money goal", "tick", 1]].map(([text, kind, of]) => ({ id: uid(), text, kind, of, n: 0 })) });
+  goals: [["Get lean: reach my weight goal", "kg", 1], ["Train 200 times", "gym", 200], ["Reach my step goal on 250 days", "steps", 250], ["Green trading months", "gmonth", 12],
+          ["Stick to my risk on every trade for a month", "risk", 1], ["Hit my money goal", "tick", 1]].map(([text, kind, of]) => ({ id: uid(), text, kind, of, n: 0, ...(kind === "gmonth" || kind === "risk" ? { side: "all" } : {}) })) });
+// (the two that were his to count by hand until the goals could read the trading sides: linked once, unless he had begun on them)
+const hlKimchiLink = (list) => list.map((p) => ({ ...p, goals: p.goals.map((g) => (g.text === "Green trading months" && g.kind === "count" && !g.n ? { ...g, kind: "gmonth", side: "all" }
+  : g.text === "Stick to my risk on every trade for a month" && g.kind === "tick" && !g.done ? { ...g, kind: "risk", of: 1, side: "all" } : g)) }));
 const HL_KIMCHI_LINES = [["A moving man eventually meets his luck.", ""], ["I will get everything that I want.", ""], ["Hunger is the hardest part.", "Cristiano Ronaldo"]];
 // a layout with the project and the quotes in a row of their own on top, everything else a row lower
 const dgWithProject = (lay) => {
@@ -23130,7 +23707,10 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
         const lay = dgWithProject(dgClean(hPrefs.current.dash, "health", HL_M) || dgDefault("health", HL_M));
         setHdash(lay);
         up((x) => ({ ...x, projects: [hlKimchi(), ...x.projects], quotes: [...HL_KIMCHI_LINES.map(([t, by]) => ({ id: uid(), t, by })), ...x.quotes] }));
-        savePrefs({ kimchi: 1, dash: lay });
+        savePrefs({ kimchi: 2, dash: lay });
+      } else if (read && prefs && !unreadable.current && hPrefs.current.kimchi === 1 && hlIsHis(who)) {
+        up((x) => ({ ...x, projects: hlKimchiLink(x.projects) }));
+        savePrefs({ kimchi: 2 });
       }
       setLoaded(true);
     })();
@@ -23680,7 +24260,10 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
       setTimeout(() => { sideApi.current.go(part); if (to === "scan") document.querySelector(".hl-scan-in")?.click(); }, 90);
     },
   };
-  const hlCtx = useHlDashCtx({ h, todayKey: today, api: dashApi, loaded });
+  // the other sides' figures, read only while a goal counts from them, and again on coming back to Health's Home or on a new day
+  const [ox, setOx] = useState(null), linked = h.projects.some((p) => p.goals.some(hlGoalLinked));
+  useEffect(() => { if (!loaded || (!linked && view === "home")) return undefined; let off = false; const t = setTimeout(() => hlOthers().then((v) => { if (!off) setOx(v); }).catch((e) => console.error("goals from the other sides:", e)), linked ? 0 : 600); return () => { off = true; clearTimeout(t); }; }, [loaded, linked, view, today]);
+  const hlCtx = useHlDashCtx({ h, todayKey: today, api: dashApi, loaded, ox });
   const pickHome = (on) => { setHomeOn(on); savePrefs({ home: on }); if (on) setView("home"); else if (view === "home") showDay(); window.scrollTo({ top: 0 }); };
 
   /* ---------- backup ---------- */
@@ -23778,8 +24361,8 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
           </FoldCard>
     ),
     "projects": (
-          <FoldCard key="projects" name="projects" title="Projects" sub={h.projects.length ? `${h.projects[0].name}: ${hlProjectAt(h, h.projects[0], today).word.toLowerCase()}` : ""}>
-            <HlProjects h={h} today={today} api={api} />
+          <FoldCard key="projects" name="projects" title="Projects" sub={h.projects.length ? `${h.projects[0].name}: ${hlProjectAt(h, h.projects[0], today, ox).word.toLowerCase()}` : ""}>
+            <HlProjects h={h} today={today} api={api} ox={ox} />
           </FoldCard>
     ),
     "week": (
@@ -24329,19 +24912,7 @@ export default function PnlCalendar() {
      limit and there is an income to take the shares of, else the limit he typed. A rule's shares are of the month's
      income; before any has come in, of the month before's (ruleBase says which). */
   // a month's own rule counts unless it is test data and he has a rule for every month: his comes first
-  const ruleOwn = (y, m) => { const mk = monthKeyOf(y, m), r = ruleByMonth[mk]; return mk in ruleByMonth && !(r && r.test && spendRule); };
-  const ruleFor = (y, m) => (ruleOwn(y, m) ? ruleByMonth[monthKeyOf(y, m)] || null
-    : spendRule && monthKeyOf(y, m) >= (spendRule.since || RULE_FIRST) ? spendRule : null);     // (the every-month rule from its month on)
-  // the month's income (else the month before's), and what a rule splits: the amount it was given (pocket money), else that
-  const incomeBase = (y, m) => {
-    const sum = (mk) => (incomes[mk] || []).reduce((a, x) => a + x.amount, 0), own = sum(monthKeyOf(y, m));
-    if (own > 0) return { v: own, from: "this" };
-    const p = new Date(y, m - 1, 1), before = sum(monthKeyOf(p.getFullYear(), p.getMonth()));
-    return before > 0 ? { v: before, from: "last" } : { v: 0, from: null };
-  };
-  const ruleBase = (y, m) => { const r = ruleFor(y, m); return r && r.amount > 0 ? { v: r.amount, from: "set" } : incomeBase(y, m); };
-  const ruleLimitOf = (y, m) => ruleDaily(ruleFor(y, m), ruleBase(y, m).v, new Date(y, m + 1, 0).getDate());
-  const limitOf = (y, m) => ruleLimitOf(y, m) ?? (limits[monthKeyOf(y, m)] || DEFAULT_LIMIT);
+  const { ruleOwn, ruleFor, incomeBase, ruleBase, ruleLimitOf, limitOf } = finLimits({ incomes, limits, spendRule, ruleByMonth });
   const dailyLimit = limitOf(year, month);
   // the rule pop-up's three ways out: saved for every month (this month's own goes) or this month only; turned off for
   // every month or for this month alone; this month back on every month's rule
@@ -33924,6 +34495,7 @@ export default function PnlCalendar() {
         .scn-disc { position: absolute; right: 9%; top: 52px; width: 56px; height: 56px; opacity: 0.92; background-repeat: no-repeat; }
         /* off the words: low over the hills behind a quote (faint where the box is too low for that), above the name in a wide project */
         .wd-scn .scn:is(.sky-dawn, .sky-day, .sky-dusk, .sky-night) .scn-disc { top: auto; bottom: 104px; }
+        .wd-scn .scn:not(.q, .side):is(.sky-dawn, .sky-day, .sky-dusk, .sky-night) .scn-disc { opacity: 0.4; }
         .wd-scn .scn.side:is(.sky-dawn, .sky-day, .sky-dusk, .sky-night) .scn-disc { bottom: 62px; opacity: 0.4; }
         .wd-scn .scn.side.sky-chart .scn-disc { right: auto; left: 33%; top: 26px; }
         .scn-disc.big { width: 120px; height: 120px; right: 16%; top: auto; bottom: 26px; }
@@ -33943,6 +34515,9 @@ export default function PnlCalendar() {
         .sky-gold { background: linear-gradient(180deg, #1f1430, #5b3350 56%, #b9793c); }
         .sky-city { background: linear-gradient(180deg, #0b0f26, #232a63 60%, #6a4a8c); }
         .sky-bloom { background: linear-gradient(180deg, #2f4a7a, #8a78ab 56%, #e9a5b8); }
+        .sky-forest { background: linear-gradient(180deg, #0d2a2c, #1f5a4c 58%, #86b98a); }
+        .sky-sand { background: linear-gradient(180deg, #3a2350, #a8505a 54%, #f2a862); }
+        .sky-amber { background: linear-gradient(180deg, #2c2148, #8a4450 56%, #eb9350); }
         .scn-disc.bolt { width: 56px; height: 132px; top: 0; right: 22%; opacity: 0; }
         .wd-scn .scn .scn-disc.bolt, .wd-scn .scn.side .scn-disc.bolt { top: 0; bottom: auto; }
         /* under a quote every light stands low, off the words */
@@ -34049,6 +34624,9 @@ export default function PnlCalendar() {
         .pj-gt:hover { background: rgba(255,255,255,0.04); }
         .pj-gt:focus { background: rgba(0,0,0,0.22); border-color: rgba(255,255,255,0.1); }
         .pj-goal.done .pj-gt { color: #8a929a; text-decoration: line-through; }
+        .pj-how { border: 0; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; transition: color .18s ease; }
+        .pj-how:hover, .pj-how.on { color: var(--pc); }
+        .hl-len .jr-in.pj-cash { width: 128px; }
         .pj-n { width: 92px; height: 30px; text-align: right; }
         .pj-new { margin-top: 0; padding-top: 0; box-shadow: none; }
         .pj-start { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

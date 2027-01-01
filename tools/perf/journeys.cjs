@@ -6425,6 +6425,74 @@ const projects = async (c) => {
 // The refine pass (31 December 2026; `--fresh --shots`): a year typed by hand in a project's Until and an assignment's due date
 // is kept, 199 of 200 is not 100%, the wrapped's tiles lift under the pointer, the calendar symbol in both looks, and a
 // drifting picture alone on Home rests with nobody there (57s of waiting)
+// Health's lag with the moving pictures on it (--trace, usual profile; 1 January 2027), each thing twice: into Health, its Home
+// left to play for 4s, another quote (its picture fades), scrolled, the day page, the project's 24 pictures opened, one
+// under the pointer, one chosen, Home again, out. FRAMES: how many in 3s and the longest gap while the pictures play
+const scnlag = async (c) => {
+  const frames = (n) => c.js(`new Promise((done) => { let last = performance.now(), worst = 0, n = 0, late = 0; const t0 = last; const f = (t) => { const g = t - last; worst = Math.max(worst, g); if (g > 25) late++; last = t; n++; if (t - t0 < 3000) requestAnimationFrame(f); else done(n + ' frames in 3s, longest gap ' + Math.round(worst) + 'ms, late ' + late + ', playing ' + document.getAnimations().filter((a) => a.playState === 'running').length); }; requestAnimationFrame(f); })`).then((v) => c.log("FRAMES", n, v));
+  const tap = (sel) => c.js(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); if (!b) return 'MISSING ' + ${JSON.stringify(sel)}; b.click(); return 'ok'; })()`).then((v) => { if (v !== "ok") c.log(v); });
+  const top = () => c.js(`window.scrollTo({ top: 0, behavior: "instant" })`);
+  await c.sleep(SPLASH_MS);
+  for (const n of [1, 2]) {
+    await c.step(`rings-${n}`, () => c.press(".ring-unit"), 1500);
+    await c.step(`enter-health-${n}`, () => c.press(".ring-unit"), 5000);
+    c.log("PICTURES ON HOME", await c.js(`document.querySelectorAll('.dg-board .scn').length + ' in ' + [...document.querySelectorAll('.dg-board .wdg')].map((w) => w.dataset.w).join(' ')`));
+    await c.step(`plays-${n}`, () => frames(`home-${n}`), 800);
+    for (const q of [1, 2, 3]) await c.step(`quote-${n}-${q}`, () => tap('.wdg[data-w="hquote"] [aria-label="Another quote"]'), 1500);
+    await c.step(`scroll-${n}`, () => c.js(`window.scrollTo({ top: 900, behavior: "smooth" })`), 1400); await top(); await c.sleep(600);
+    await c.step(`day-${n}`, () => tap('.wdg[data-w="hproj"] .wd-title-link'), 3000);
+    await c.step(`day-plays-${n}`, () => frames(`day-${n}`), 600);
+    await c.step(`pictures-${n}`, () => tap(".pj-set"), 1800);
+    const at = await c.js(`(() => { const r = document.querySelectorAll('.pm-tile')[7]; if (!r) return null; const q = r.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + 30 }; })()`);
+    if (at) { await c.step(`tile-hover-${n}`, async () => c.move(at.x, at.y), 1200); c.move(5, 5); await c.sleep(300); }
+    await c.step(`choose-${n}`, () => c.js(`document.querySelectorAll('.pm-tile')[${n === 1 ? 20 : 2}].click()`), 1600);
+    await c.step(`pictures-shut-${n}`, () => tap(".pj-set"), 1000);
+    await top(); await c.step(`home-again-${n}`, () => c.js(`(document.querySelector('.side-rail [aria-label="Home"], button[aria-label="Home"], [title^="Home"]') || { click() {} }).click()`), 2600);
+    await c.js(`document.querySelector(".foot-logo").scrollIntoView({ block: "center", behavior: "instant" })`); await c.sleep(300); await c.step(`leave-${n}`, () => c.press(".foot-logo"), 4600);
+  }
+};
+// goals counted from the trading sides and finance, and the quote of the day (31 December 2026): made-up trades, spending and
+// a savings goal put in, his project as it stood in 1.3.0 (its trading goals by hand), then Home, the card, a goal of each kind
+const goallink = async (c) => {
+  const errs = () => c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`);
+  const shot = async (n) => { if (c.shots) await c.shot(n); };
+  const set = (sel, v) => c.js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return 'no box'; el.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event('input', { bubbles: true })); return 'ok'; })()`);
+  const tap = (t) => c.js(`(() => { const b = [...document.querySelectorAll('.pj .hl-add button')].find((x) => x.textContent.trim() === ${JSON.stringify(t)}); if (!b) return 'MISSING ' + ${JSON.stringify(t)}; b.click(); return 'ok'; })()`);
+  const goals = () => c.js(`[...document.querySelectorAll('.pj-goal')].map((e) => e.querySelector('.pj-gt').value + ' [' + e.querySelector('.pj-how').textContent + ']' + (e.classList.contains('done') ? ' DONE' : '')).join(' | ')`);
+  await c.sleep(SPLASH_MS);
+  await c.js(`(() => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set, e = document.querySelectorAll('.acc-in'); ['Rassam', 'Mawardi'].forEach((v, i) => { if (e[i]) { s.call(e[i], v); e[i].dispatchEvent(new Event('input', { bubbles: true })); } }); })()`);
+  await c.sleep(400); await c.press(".acc-go"); await c.sleep(700); await c.press(".in-skip"); await c.sleep(2500);
+  await c.js(`(() => {
+    const now = new Date(), key = (back, d) => { const t = new Date(now.getFullYear(), now.getMonth() - back, d); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }, put = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const tr = (id, pnl, o) => ({ id, pnl, pair: 'BTC', side: 'long', ...o });
+    put('pnl-crypto-usd', { trades: { [key(2, 5)]: [tr('a', 120, { risk: 1 })], [key(1, 6)]: [tr('b', 80, { risk: 1 }), tr('c', -5, { risk: 1 })], [key(0, 1)]: [tr('d', 40, { risk: 1 })] }, deps: { [key(2, 1)]: [{ id: 'z', amt: 1000 }] } });
+    put('pnl-idx-idr', { trades: { [key(1, 9)]: [tr('e', -9000000, { pair: 'BBCA' })] }, deps: {} });
+    put('pnl-calendar-idr', { spending: { [key(1, 3)]: [{ id: 'f', amount: 30000, desc: 'lunch', cat: 'food' }], [key(1, 4)]: [{ id: 'g', amount: 900000, desc: 'shoes' }] }, incomes: { [key(1, 1).slice(0, 7)]: [{ id: 'i', amount: 8000000, desc: 'pay', day: 1 }] }, goals: [{ id: 'g1', name: 'Laptop', target: 20000000, deposits: [{ id: 'd', amount: 5000000, date: key(1, 2) }] }] });
+    const h = { version: 1, projects: [{ id: 'k', name: 'Kimchi', why: 'Lean, rich and up.', look: 'castle', from: key(2, 1), by: key(-11, 28), goals: [['Green trading months', 'count', 12], ['Stick to my risk on every trade for a month', 'tick', 1], ['Hit my money goal', 'tick', 1]].map(([text, kind, of], i) => ({ id: 'q' + i, text, kind, of, n: 0 })) }],
+      quotes: ['Courage first.', 'Hope is enough.', 'I was made for flying.', 'Family before all.', 'Discipline.', 'Deep roots.', 'Change is good.', 'A long journey.'].map((t, i) => ({ id: 'l' + i, t, by: '' })) };
+    put('flow-health', h); put('flow-health-prefs', { kimchi: 1, dash: { items: [{ k: 'w1', id: 'hproj', x: 0, y: 0, w: 8, h: 3 }, { k: 'w2', id: 'hquote', x: 8, y: 0, w: 4, h: 3 }, { k: 'w3', id: 'hproj', x: 0, y: 3, w: 4, h: 3 }] } });
+  })()`);
+  await c.press(".ring-unit"); await c.sleep(1300); await c.press(".ring-unit"); await c.sleep(4500);
+  c.log("LINKED BY ITSELF", await c.js(`JSON.stringify(JSON.parse(localStorage.getItem('flow-health')).projects[0].goals.map((g) => [g.text, g.kind, g.side || '', g.of]))`));
+  c.log("HOME", await c.js(`[...document.querySelectorAll('.wdg[data-w="hproj"] .pj-g')].map((e) => e.innerText.replace(/\\s+/g, ' ')).join(' | ')`));
+  const q = () => c.js(`(document.querySelector('.qt blockquote') || {}).ariaLabel + ' / ' + (document.querySelector('.wdg[data-w="hquote"] .scn') || {}).className`);
+  c.log("QUOTE OF THE DAY", await q()); await shot("home");
+  for (let i = 0; i < 8; i++) { await c.js(`document.querySelector('.wdg[data-w="hquote"] [aria-label="Another quote"]').click()`); await c.sleep(1500); c.log("ANOTHER", await q()); await shot(`q${i}`); }
+  await c.js(`document.querySelector('.wdg[data-w="hproj"] .wd-title-link').click()`); await c.sleep(2800);
+  c.log("CARD", await goals()); await shot("card");
+  const add = async (group, kind, side, of, pre) => {
+    const said = [await tap(group)]; await c.sleep(250); if (kind) said.push(await tap(kind)); await c.sleep(250); if (side) said.push(await tap(side)); await c.sleep(250);
+    if (of) said.push(await set(".pj .hl-len .jr-in", of)); await c.sleep(150); if (pre) await shot(pre);
+    await c.js(`document.querySelector('.pj [aria-label="Add the goal"]').click()`); await c.sleep(450); c.log("ADD", group, kind, said.join());
+  };
+  await add("Trading", "Profit", "Crypto", "500", "add-trade"); await add("Trading", "Green days", "All", "50"); await add("Finance", "Money left", "", "10000000", "add-money"); await add("Finance", "Under limit", "", "30");
+  await add("Finance", "Savings goal", "", "", "add-saved"); await add("Health", "Sleep", "", "100");
+  c.log("ALL KINDS", await goals()); await shot("card-all");
+  // a goal's way of counting changed from its tag
+  await c.js(`document.querySelectorAll('.pj-how')[3].click()`); await c.sleep(500); await shot("change"); c.log("BOXES", await c.js(`[...document.querySelectorAll('.pj .hl-add input')].map((e) => e.value).join(' / ')`));
+  await set(".pj .hl-len .jr-in", "200"); await c.js(`document.querySelector('.pj [aria-label="Save the goal"]').click()`); await c.sleep(500);
+  c.log("CHANGED", await goals()); c.log("ERRORS", await errs());
+};
 const refine = async (c) => {
   const p2 = (n) => String(n).padStart(2, "0"), t = new Date(), today = `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, y = t.getFullYear() + 2;
   const data = { steps: { [today]: 9000 }, projects: [{ id: "p1", name: "Refine", why: "", look: "road", from: today, by: `${y - 1}-12-31`, goals: [{ id: "g1", text: "Train", kind: "count", of: 200, n: 199 }] }],
@@ -6521,5 +6589,5 @@ const scenes = async (c) => {
   await c.js(`(() => { const b = [...document.querySelectorAll('button[aria-label="Settings"]')].pop(); if (b) b.click(); })()`); await c.sleep(900); await c.press(".th-sw"); await c.sleep(900); await c.key("Escape"); await c.sleep(900); await top(); await c.sleep(600); await c.shot("light-adv");
   c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
 };
-module.exports = { scenes, refine, projects, numlist, clsasg, dayglide, finshot, hltitle, hlwrap, asgrich, wgmotion, glasstint, wgall, projpast, rulesince, rulepeek, duestack, golf, clsprof, hlfolder, dueshot, daily, bins, fewer, hlturn, uitour, hlkind, hldue, hlbarline, hlshop, uiastra, glasspanes, hlsleep, otherpop, edgeright, richnotes, roworder, asgfields, scorepop, wkfund, finsubs, expedit, hllessons, sidetidy, snavglass, hlarrange, hlasg, hltime, hltoday, footapps, avgwrap, edgesize, kbset, doneshots, donereal, doneglow, doneframes, hlhome, donebisect, donelag, lagtoday, stagekeys, fxdoor, worthit, morphframes, jumps, hintslide, editmorph, mergesmoke, lookall, sweep, press, polish, fixes, health, hbackup, hphone, splitdots, stackpre, stacks, incsplit, dashgap, rpcaret, incmonths, calcpad, glasslook, barcheck, timeplan, optlook4, optlook3, optfolds, optlook, rulelook, motion, motionpass, newlag, galmotion, exch2, details, exch, coldscroll, setlook, dashlook, homeenter, homelag, glassfade, dashfit, glassk, dashpre, dash, rulecheck, tileaudit, parttest, light, hunt, devacc, testdata, shotx, lagnew, tlook, safety, copyday, others, look, week, logpill, proj, backdrop, heads, year, launch, stage, intro, reset, finance, cards, pull, flow, term, idxj, hero, nospend, foot, keys, backup, dragmove, plans, pick, scoreinfo, trade: trading(false), stocks: trading(true), fx: trading("fx"), seedprep, dump, corners, firsts, rested, parts, imbox, items, bill, testlv, tiles, pxink, score81, fxdie,
+module.exports = { scnlag, goallink, scenes, refine, projects, numlist, clsasg, dayglide, finshot, hltitle, hlwrap, asgrich, wgmotion, glasstint, wgall, projpast, rulesince, rulepeek, duestack, golf, clsprof, hlfolder, dueshot, daily, bins, fewer, hlturn, uitour, hlkind, hldue, hlbarline, hlshop, uiastra, glasspanes, hlsleep, otherpop, edgeright, richnotes, roworder, asgfields, scorepop, wkfund, finsubs, expedit, hllessons, sidetidy, snavglass, hlarrange, hlasg, hltime, hltoday, footapps, avgwrap, edgesize, kbset, doneshots, donereal, doneglow, doneframes, hlhome, donebisect, donelag, lagtoday, stagekeys, fxdoor, worthit, morphframes, jumps, hintslide, editmorph, mergesmoke, lookall, sweep, press, polish, fixes, health, hbackup, hphone, splitdots, stackpre, stacks, incsplit, dashgap, rpcaret, incmonths, calcpad, glasslook, barcheck, timeplan, optlook4, optlook3, optfolds, optlook, rulelook, motion, motionpass, newlag, galmotion, exch2, details, exch, coldscroll, setlook, dashlook, homeenter, homelag, glassfade, dashfit, glassk, dashpre, dash, rulecheck, tileaudit, parttest, light, hunt, devacc, testdata, shotx, lagnew, tlook, safety, copyday, others, look, week, logpill, proj, backdrop, heads, year, launch, stage, intro, reset, finance, cards, pull, flow, term, idxj, hero, nospend, foot, keys, backup, dragmove, plans, pick, scoreinfo, trade: trading(false), stocks: trading(true), fx: trading("fx"), seedprep, dump, corners, firsts, rested, parts, imbox, items, bill, testlv, tiles, pxink, score81, fxdie,
   "year-finance": yearpops("finance"), "year-crypto": yearpops("crypto"), "year-idx": yearpops("idx"), "year-fx": yearpops("fx") };

@@ -29,7 +29,8 @@ const { hlReadTimetable, hlAsgReadMany, finReadShot } = await pick(["hlReadTimet
 const lines = (f) => f.lines.map(([t, x, y, w, h]) => ({ t, c: 1, x: x / f.W, y: y / f.H, w: w / f.W, h: h / f.H, q: [x, y, x + w, y, x + w, y + h, x, y + h] }));
 let bad = 0;
 for (const file of readdirSync(join(here, "fixtures")).filter((n) => n.endsWith(".json")).sort()) {
-  const f = JSON.parse(readFileSync(join(here, "fixtures", file), "utf8"));
+  // (a file may hold several small pictures: *-layouts.json, common layouts with made-up words, 1 January 2027)
+  for (const f of [JSON.parse(readFileSync(join(here, "fixtures", file), "utf8"))].flat()) {
   // (kind "expenses": the finance side's reader of a bank's list or a receipt, 10 November 2026)
   const got = f.kind === "timetable" ? hlReadTimetable(lines(f), f.W, f.H, null) : f.kind === "expenses" ? finReadShot(lines(f), new Date(f.now)) : hlAsgReadMany(lines(f), new Date(f.now));
   const keys = f.kind === "timetable" ? ["name", "dow", "from", "to"] : f.kind === "expenses" ? ["amount", "cur", "day", "pend", "who", "credit"] : ["cls", "title", "due", "at", "weight", "kind"];
@@ -41,7 +42,8 @@ for (const file of readdirSync(join(here, "fixtures")).filter((n) => n.endsWith(
   }
   const ok = !miss.length && !left.length;
   if (!ok) bad++;
-  console.log(`${ok ? "ok  " : "FAIL"} ${file}  (${got.length} read, ${f.expect.length} expected)`);
+  console.log(`${ok ? "ok  " : "FAIL"} ${file}${f.about && file.includes("layouts") ? ` · ${f.about}` : ""}  (${got.length} read, ${f.expect.length} expected)`);
   if (!ok) { for (const e of miss) console.log("     missing: " + say(e)); for (const g of left) console.log("     extra:   " + say(g)); }
+  }
 }
 process.exit(bad ? 1 : 0);
