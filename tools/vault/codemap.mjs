@@ -15,6 +15,7 @@ const AREAS = [
   ["Panels before an app", "stage", /^(CoinFace|BtcCoin|FxDie|IdxGlobe|CardFace|CardPattern|Fa[A-Z]\w*|CrocLogo|PuzzleBody|ArenaSkin|ArenaBody|PythonBody|SimChip|RollWord|FootLogo|HlRings3D|Chevron)$/],
   ["Test data", "dev-test-data", /^(CardFlask|PartTestPop|TestCfg|TradeTestCfg|DayGrid)$/],
   ["Time plan", "time-plan", /^(Tp[A-Z]\w*|TimePlan|DgPlan)$/],
+  ["Claude helper", "claude-helper", /^Ask[A-Z]\w*$/],
   ["Worth it", "worth-it", /^(Wi[A-Z]\w*|WorthIt)$/],
   ["Money exchanger", "exchanger", /^(FxRoll|FxDoor|Exchanger|CalcPad|DgFx)$/],
   ["Home widgets", "dashboard", /^(Dg[A-Z]\w*|DashWidget|HomeDash)$/],

@@ -40,6 +40,17 @@ contextBridge.exposeInMainWorld("flowFX", {
   live: (codes) => ipcRenderer.invoke("fx:live", codes),
 });
 
+// The Claude helper (see "the Claude helper" in main.cjs). The key goes in and never comes back out.
+contextBridge.exposeInMainWorld("flowAsk", {
+  ready: () => ipcRenderer.invoke("ask:ready"),             // is a key kept
+  keep: (key) => ipcRenderer.invoke("ask:keep", key),       // { ok } or { error: "shape" | "locked" }
+  forget: () => ipcRenderer.invoke("ask:forget"),
+  // list: the chat, [{ role: "user" | "assistant", text }]. Resolves to { text } (JSON) or { error }
+  send: (list, today, cur) => ipcRenderer.invoke("ask:send", list, today, cur),
+  // the Mac's Dictation in the box with the cursor; null where there is none
+  dictate: process.platform === "darwin" ? () => ipcRenderer.send("ask:dictate") : null,
+});
+
 contextBridge.exposeInMainWorld("flowHealth", {
   // The file the iPhone's shortcut saves in iCloud Drive (see phoneRead in main.cjs): { text, at (when it was saved) },
   // or null when there is none.

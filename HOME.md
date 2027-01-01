@@ -19,6 +19,7 @@ The map of everything written about the app. Open it first. Every area note link
 - [[notes/money-flow-goals]]: Money flow, Left over, the score, insights, Projection, the spending rule, goals, Debts.
 - [[notes/charts]]: the chart pop-up, Compare, scroll wheel steps, the charts' look.
 - [[notes/split-bill]]: Split bill.
+- [[notes/claude-helper]]: the Claude helper, the small chat at the bottom right.
 - [[notes/worth-it]]: Worth it? (⌘B): is a purchase worth it.
 - [[notes/ai]]: the AI helpers: keyword lists, the on-device model, the symbols of Other.
 

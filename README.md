@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>Your money, your health and your trades, each day on one calendar.</b><br>
-  A private desktop app for Mac and Windows. Everything you enter stays on your computer.
+  A private desktop app for Mac and Windows. Your entries stay on your computer.
 </p>
 
 <p align="center">
@@ -76,7 +76,8 @@ Every app opens on **Home**: a board of widgets you can move, resize, add and re
   - **Export** saves a copy there, in a folder for each app.
   - Every day Flow saves a backup by itself in **Flow/automatic backups**. It keeps the last 7 days.
 - To move to a new computer, press **Import** there and choose an export file.
-- Flow goes online only to get live exchange rates and prices. Everything else works offline, including the AI that sorts what you log into categories.
+- Flow goes online to get live exchange rates and prices, and for the Claude chat if you turn it on. Everything else works offline, including the AI that sorts what you log into categories.
+- **The Claude chat** is off until you add your own Anthropic API key in Settings. Then what you write in the chat, Claude's replies, today's date and your currency go to Anthropic. Your saved entries don't. Anthropic charges you for each message.
 - Three extras need a Mac: reading expenses from a picture, reading your timetable from a picture, and counting steps from an iPhone.
 
 ---

@@ -50,3 +50,4 @@ His words: "make sure when a new user downloads my repo, it deletes my save and 
 - Release 1.2.2 (23 December 2026, "update my downloaded flow app on my mac and release update the github"): the same number, rebuilt with the e-wallet list in the picture reader; his `/Applications/Flow.app` replaced with the same build.
 - Release 1.3.0 (31 December 2026, "Put in the app, save all, release"): Projects, Quotes, the moving pictures and their maker, the refine pass; his `/Applications/Flow.app` replaced with the same build, the old one in his Trash.
 - Release 1.3.1 (1 January 2027, "saveall release"): the picture readers, a quote a day, goals linked to trading and finance; his `/Applications/Flow.app` replaced with the same build.
+- Release 1.3.2 (1 January 2027, "Release 1.3.2"): the expenses reader rebuilt on his real screenshots, a date lost in 1.3.1's vote fixed, Health's lag fix (the other tab's); his `/Applications/Flow.app` replaced with the same build.

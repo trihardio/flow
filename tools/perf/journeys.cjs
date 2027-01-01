@@ -6615,5 +6615,48 @@ const scenes = async (c) => {
   await c.js(`(() => { const b = [...document.querySelectorAll('button[aria-label="Settings"]')].pop(); if (b) b.click(); })()`); await c.sleep(900); await c.press(".th-sw"); await c.sleep(900); await c.key("Escape"); await c.sleep(900); await top(); await c.sleep(600); await c.shot("light-adv");
   c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
 };
-module.exports = { hlday, editprobe, scnlag, goallink, scenes, refine, projects, numlist, clsasg, dayglide, finshot, hltitle, hlwrap, asgrich, wgmotion, glasstint, wgall, projpast, rulesince, rulepeek, duestack, golf, clsprof, hlfolder, dueshot, daily, bins, fewer, hlturn, uitour, hlkind, hldue, hlbarline, hlshop, uiastra, glasspanes, hlsleep, otherpop, edgeright, richnotes, roworder, asgfields, scorepop, wkfund, finsubs, expedit, hllessons, sidetidy, snavglass, hlarrange, hlasg, hltime, hltoday, footapps, avgwrap, edgesize, kbset, doneshots, donereal, doneglow, doneframes, hlhome, donebisect, donelag, lagtoday, stagekeys, fxdoor, worthit, morphframes, jumps, hintslide, editmorph, mergesmoke, lookall, sweep, press, polish, fixes, health, hbackup, hphone, splitdots, stackpre, stacks, incsplit, dashgap, rpcaret, incmonths, calcpad, glasslook, barcheck, timeplan, optlook4, optlook3, optfolds, optlook, rulelook, motion, motionpass, newlag, galmotion, exch2, details, exch, coldscroll, setlook, dashlook, homeenter, homelag, glassfade, dashfit, glassk, dashpre, dash, rulecheck, tileaudit, parttest, light, hunt, devacc, testdata, shotx, lagnew, tlook, safety, copyday, others, look, week, logpill, proj, backdrop, heads, year, launch, stage, intro, reset, finance, cards, pull, flow, term, idxj, hero, nospend, foot, keys, backup, dragmove, plans, pick, scoreinfo, trade: trading(false), stocks: trading(true), fx: trading("fx"), seedprep, dump, corners, firsts, rested, parts, imbox, items, bill, testlv, tiles, pxink, score81, fxdie,
+// the Claude helper, `ask` (finance) and `asksides` (Health, crypto) (--fresh --shots --ask --profile=<its own>, and --light; 2 January 2027): no key, the key in Settings, the weekend, a goal and
+// a quote, Undo, no connection; then on the yearly panel, in Health and on crypto. What was saved is in the log after each
+const askWith = (part) => async (c) => {
+  const corner = { x: 1000, y: 300, width: 440, height: 600 };
+  const day = await c.js(`(() => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })()`);
+  const put = (sel, v) => c.js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); const P = el.tagName === "TEXTAREA" ? HTMLTextAreaElement : HTMLInputElement; Object.getOwnPropertyDescriptor(P.prototype, "value").set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
+  const saved = (tag) => c.js(`(() => { const f = JSON.parse(localStorage.getItem("pnl-calendar-idr") || "{}"), h = JSON.parse(localStorage.getItem("flow-health") || "{}"); return JSON.stringify({ spending: f.spending, incomes: f.incomes, plans: f.plans, goals: f.goals, todos: (h.todos || []).map((t) => t.text + " " + t.from), quotes: h.quotes, projects: (h.projects || []).map((p) => [p.name, p.goals.map((g) => g.text)]), classes: (h.classes || []).map((x) => x.name + " " + x.once) }); })()`).then((v) => c.log("SAVED", tag, v));
+  const say = async (text, answer, name) => {
+    await c.js(`window.__ask = ${JSON.stringify(answer)}; 0`); await put(".ask-f textarea", text); await c.sleep(150); await c.press(".ask-b.go"); await c.sleep(250);
+    if (name) await c.shot(name + "-wait", corner);
+    await c.sleep(1100); if (name) await c.shot(name, corner); await saved(name || text);
+  };
+  await c.sleep(SPLASH_MS);
+  await put(".acc-in", "Flow"); await c.sleep(400); await c.press(".acc-go"); await c.sleep(700); await c.press(".in-skip"); await c.sleep(3000);
+  c.log("STAGE fab", await c.js(`!!document.querySelector(".ask-fab")`));
+  if (part === "finance") {
+    await c.press(".wallet-unit.active"); await c.sleep(1400); await c.press(".wallet-unit.active .slot-card", 0, 0.5, 0.08); await c.sleep(1400); await c.press(".big-card"); await c.sleep(6500);
+    await c.shot("home");
+    await c.press(".ask-fab"); await c.sleep(600); await c.shot("nokey", corner);
+    await c.press(".ask .bk-btn"); await c.sleep(900); await c.js(`document.querySelector(".ask-key").scrollIntoView({ block: "center", behavior: "instant" })`); await c.sleep(300); await c.shot("settings");
+    await put(".ask-key input", "hello"); await c.press(".ask-key .bk-btn"); await c.sleep(500); await c.shot("settings-bad");
+    await put(".ask-key input", "sk-ant-made-up"); await c.press(".ask-key .bk-btn"); await c.sleep(700); await c.shot("settings-kept");
+    c.key("Escape"); await c.sleep(700); await c.shot("ready", corner);
+    await say("on Sunday I want to do go-karting, it costs 200k", { reply: "", entries: [{ kind: "plan", name: "Go-karting", date: day, amount: 200000, currency: "IDR" }, { kind: "todo", name: "Go-karting", date: day, repeat: "once" }] }, "weekend");
+    await say("save 20 million for Japan, and keep this quote: Hunger is hard, Cristiano Ronaldo. Also lunch", { reply: "How much was lunch?", entries: [{ kind: "savings_goal", name: "Japan", amount: 20000000, currency: "IDR" }, { kind: "quote", name: "Hunger is hard", by: "Cristiano Ronaldo" }, { kind: "project_goal", name: "Run 5 km", project: "Marathon", count: 20 }] }, "goalquote");
+    await c.press(".ask-undo", 1); await c.sleep(700); await c.shot("undone", corner); await saved("undo 2");
+    await c.press(".ask-undo", 0); await c.sleep(700); await saved("undo 1");
+    await say("coffee 30k", { error: "offline" }, "offline");
+    c.log("BOX", await c.js(`document.querySelector(".ask-f textarea").value`)); c.log("ASKED", await c.js(`JSON.stringify(window.__asked)`));
+    await c.press(".ask .x-btn"); await c.sleep(500);
+    await c.press(".dash-tools .dg-btn", 0); await c.sleep(2600); await c.shot("year");
+  } else {
+    await c.press(".ring-unit"); await c.sleep(1400); await c.press(".ring-unit"); await c.sleep(4000);
+    await c.js(`window.flowAsk.keep("sk-ant-made-up").then(() => window.dispatchEvent(new Event("flow-ask-key")))`);
+    await c.press(".ask-fab"); await c.sleep(600);
+    await say("call mum every day, and a project called Marathon with 20 runs", { reply: "", entries: [{ kind: "todo", name: "Call mum", date: day, repeat: "daily" }, { kind: "project", name: "Marathon", by: "" }, { kind: "project_goal", name: "Run 5 km", project: "marathon", count: 20 }, { kind: "event", name: "Dinner", date: day, from: "19:00", to: "21:00", place: "" }] }, "health");
+    await c.shot("health-all"); await c.press(".ask-undo", 0); await c.sleep(700); await saved("health undo"); await c.press(".ask .x-btn"); await c.sleep(500);
+    await c.js(`document.querySelector(".foot-logo").scrollIntoView({ block: "center", behavior: "instant" })`); await c.sleep(400); await c.press(".foot-logo"); await c.sleep(4600);
+    await c.press(".coin-unit"); await c.sleep(1000); await c.press(".coin-unit"); await c.sleep(1600); await c.press(".coin-unit"); await c.sleep(5000); await c.shot("crypto");
+    await c.press(".dash-tools .dg-btn", 0); await c.sleep(2200); await c.shot("crypto-year");
+  }
+  c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
+};
+module.exports = { ask: askWith("finance"), asksides: askWith("sides"), hlday, editprobe, scnlag, goallink, scenes, refine, projects, numlist, clsasg, dayglide, finshot, hltitle, hlwrap, asgrich, wgmotion, glasstint, wgall, projpast, rulesince, rulepeek, duestack, golf, clsprof, hlfolder, dueshot, daily, bins, fewer, hlturn, uitour, hlkind, hldue, hlbarline, hlshop, uiastra, glasspanes, hlsleep, otherpop, edgeright, richnotes, roworder, asgfields, scorepop, wkfund, finsubs, expedit, hllessons, sidetidy, snavglass, hlarrange, hlasg, hltime, hltoday, footapps, avgwrap, edgesize, kbset, doneshots, donereal, doneglow, doneframes, hlhome, donebisect, donelag, lagtoday, stagekeys, fxdoor, worthit, morphframes, jumps, hintslide, editmorph, mergesmoke, lookall, sweep, press, polish, fixes, health, hbackup, hphone, splitdots, stackpre, stacks, incsplit, dashgap, rpcaret, incmonths, calcpad, glasslook, barcheck, timeplan, optlook4, optlook3, optfolds, optlook, rulelook, motion, motionpass, newlag, galmotion, exch2, details, exch, coldscroll, setlook, dashlook, homeenter, homelag, glassfade, dashfit, glassk, dashpre, dash, rulecheck, tileaudit, parttest, light, hunt, devacc, testdata, shotx, lagnew, tlook, safety, copyday, others, look, week, logpill, proj, backdrop, heads, year, launch, stage, intro, reset, finance, cards, pull, flow, term, idxj, hero, nospend, foot, keys, backup, dragmove, plans, pick, scoreinfo, trade: trading(false), stocks: trading(true), fx: trading("fx"), seedprep, dump, corners, firsts, rested, parts, imbox, items, bill, testlv, tiles, pxink, score81, fxdie,
   "year-finance": yearpops("finance"), "year-crypto": yearpops("crypto"), "year-idx": yearpops("idx"), "year-fx": yearpops("fx") };

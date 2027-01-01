@@ -3,7 +3,13 @@
 Back to [[HOME]] · [[notes/inbox]] · Checked against the code and git on 9 November 2026: what was done since is gone from here (the 23 October stash work merged, the timetable reader, the monthly spending rule, Electron's language packs cut). Read this first next session; take each item off when it is done, and put a new one in when a session stops half way.
 
 ## Release
+- 1.3.3 (2 January 2027): the Claude chat. See [[notes/claude-helper]].
 - 1.3.2 (1 January 2027): the expenses reader on his real screenshots, Health's lag fix. 1.3.1 the same day: the picture readers, a quote a day, linked goals. See [[notes/installer]].
+
+## The Claude helper (2 January 2027): out in 1.3.3
+- **State**: finished but for a real answer: [[notes/claude-helper]]. To go back: "load before_ask_claude" (and take `ask.cjs` out of `electron/`).
+- **Waiting for him**: an API key in Settings › Claude, and which model (Opus 5.6 now, or Haiku 5.5 at about a fortieth of the cost: `ASK_MODEL`).
+- **Not checked**: a real answer from Claude, and the microphone button on his screen. Try the weekend sentence first once there is a key.
 
 ## Picture readers (1 January 2027): out in 1.3.1
 - **State**: finished ([[notes/health]] "The picture readers, all of them"). To go back: "load before_better_reader".

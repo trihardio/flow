@@ -26,4 +26,5 @@ silent=$(echo "$lint" | awk '/^== silent/{on=1; next} on')
 if ! echo "$silent" | grep -q "^0 found"; then fail=1; echo "SILENT MISTAKES"; echo "$silent" | sed 's/^/  /' | head -20; fi
 # the picture readers on his reference screenshots (tools/ocr/fixtures: timetables and assignments, about a second)
 ocr=$(node tools/ocr/fixtures.mjs 2>&1) || { fail=1; echo "PICTURE READERS"; echo "$ocr" | grep -v "^ok" | sed 's/^/  /' | head -20; }
+ask=$(node tools/ask/test.mjs 2>&1) || { fail=1; echo "CLAUDE HELPER"; echo "$ask" | sed 's/^/  /' | head -20; }
 [ $fail -eq 0 ] || exit 1

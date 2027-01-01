@@ -27,6 +27,14 @@ if (process.argv.includes("--flow-files")) {
     apps: (to) => { window.__opened.push(["apps", to]); return Promise.resolve({ apps: [{ path: "/System/Applications/Preview.app", name: "Preview", icon: "", def: true }, { path: "/Applications/PdfCraft.app", name: "PdfCraft", icon: "", def: false }] }); },
     openWith: (to, app) => { window.__opened.push(["with", to, app]); return Promise.resolve({ ok: true }); } });
 }
+// --ask (2 January 2027): the Claude helper's bridge, answered by what a journey put in window.__ask (the answer, or { error });
+// nothing is sent. What the page would have sent is in window.__asked; the key is only a yes or no
+if (process.argv.includes("--flow-ask")) {
+  let kept = false;
+  window.__asked = [];
+  window.flowAsk = { ready: () => Promise.resolve(kept), keep: (k) => Promise.resolve(/^sk-ant-/.test(k) ? ((kept = true), { ok: true }) : { error: "shape" }), forget: () => { kept = false; return Promise.resolve(true); },
+    send: (list, today, cur) => { window.__asked.push({ list, today, cur }); return new Promise((r) => setTimeout(() => r(window.__ask.error ? window.__ask : { text: JSON.stringify(window.__ask) }), 500)); }, dictate: () => { window.__asked.push("dictate"); } };
+}
 const P = (window.__perf = { frames: [], marks: [], warmed: [] });
 // layout shifts (23 October 2026, the jumps hunt): every time something on the page moved because something else
 // changed its size, with what moved, from where to where (a slide drawn by transform is not one)

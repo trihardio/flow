@@ -4,13 +4,14 @@
    - Two exceptions, made here and never by the page, both asked for by Rassam: the latest USDT exchange rates, and
      the latest price of the coin or stock typed in a calculator.
    - Runs the on-device AI helper in its own process and remembers its answers. */
-const { app, BrowserWindow, protocol, net, session, ipcMain, utilityProcess, nativeTheme, shell, Notification } = require("electron");
+const { app, BrowserWindow, protocol, net, session, ipcMain, utilityProcess, nativeTheme, shell, Notification, safeStorage, Menu } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
 const { execFile } = require("node:child_process");
 const crypto = require("node:crypto");
 const { pathToFileURL } = require("node:url");
+const { ASK_URL, ASK_MS, askBody, askAnswer, askKeyOk } = require("./ask.cjs");
 
 /* The browser engine is kept off the internet altogether: whatever name it is asked to find, it is told there is none
    (the page comes from the app's own files, which need no lookup), and it looks nothing up over an encrypted channel
@@ -682,6 +683,38 @@ const fetchRates = async () => {
   return null;
 };
 
+/* ---------- the Claude helper (2 January 2027, asked for by Rassam) ----------
+   A message typed in the chat goes to Anthropic with his own API key, asked by this process as the rates are. What is
+   sent is made in ask.cjs and nowhere else. No key: no request, ever.
+   The key is kept encrypted by the system (Keychain on a Mac) in a file of its own in the data folder: in no export,
+   no backup, and never handed back to the page. It is only opened when a message is sent, so somebody without a key
+   never meets the Keychain. */
+const askFile = () => path.join(app.getPath("userData"), "claude-key.bin");
+const askReady = () => fs.existsSync(askFile());
+const askKeep = async (key) => {
+  if (!askKeyOk(key)) return { error: "shape" };
+  try {
+    if (!(await safeStorage.isAsyncEncryptionAvailable())) return { error: "locked" };
+    fs.writeFileSync(askFile(), await safeStorage.encryptStringAsync(key.trim()), { mode: 0o600 });
+    return { ok: true };
+  } catch (e) { return { error: "locked" }; }
+};
+const askForget = () => { fs.rmSync(askFile(), { force: true }); return true; };
+const askSend = async (list, today, cur) => {
+  if (!askReady()) return { error: "nokey" };
+  const body = askBody(list, today, cur);
+  if (!body) return { error: "again" };
+  let key;
+  try { key = (await safeStorage.decryptStringAsync(fs.readFileSync(askFile()))).result; } catch (e) { return { error: "locked" }; }
+  try {
+    const res = await askJson(ASK_URL, { method: "POST", headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2026-10-21" }, body: JSON.stringify(body) }, ASK_MS);
+    return askAnswer(res.status, await res.json().catch(() => null));
+  } catch (e) { return { error: e && e.name === "TimeoutError" ? "busy" : "offline" }; }
+};
+// speaking: the Mac's own Dictation, started in the box that has the cursor (Edit › Start Dictation). The system listens
+// and types; Flow never touches the microphone
+const askDictate = () => { if (process.platform === "darwin") Menu.sendActionToFirstResponder("startDictation:"); };
+
 /* ---------- live prices: the second thing the app asks the internet for ----------
    Rassam asked for the latest price of the coin or stock typed in a calculator, as fresh as it can be had. Same
    rules as the rates: the page asks this process, which reads a public price table (no key, no account; the request
@@ -906,6 +939,11 @@ app.whenReady().then(() => {
   ipcMain.handle("fx:quote", (e, market, symbol) => fetchQuote(market, symbol));
   ipcMain.handle("fx:table", () => fetchFxTable());
   ipcMain.handle("fx:live", (e, codes) => fetchFxLive(codes));
+  ipcMain.handle("ask:ready", () => askReady());
+  ipcMain.handle("ask:keep", (e, key) => askKeep(key));
+  ipcMain.handle("ask:forget", () => askForget());
+  ipcMain.handle("ask:send", (e, list, today, cur) => askSend(list, today, cur));
+  ipcMain.on("ask:dictate", askDictate);
   ipcMain.handle("health:phone", () => phoneRead());
   ipcMain.handle("health:ocr", (e, bytes, ext) => ocrRead(bytes, ext));
   ipcMain.handle("health:open", (e, target) => noteOpen(target));

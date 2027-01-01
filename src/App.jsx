@@ -3620,7 +3620,7 @@ const RollWord = ({ text, up, step = 24 }) => {
    leaves at once. Each card: a mark, a title, one line, three rows. */
 const INTRO = [
   { logo: true, tint: "#3ddc97", title: "This is Flow", sub: "It keeps your money in view: what you spend, and what you trade.",
-    rows: [["account_balance_wallet", "The wallet is your spending."], ["currency_bitcoin", "The coin is your trading."], ["lock", "Everything stays on this Mac. Export makes a backup file."]] },
+    rows: [["account_balance_wallet", "The wallet is your spending."], ["currency_bitcoin", "The coin is your trading."], ["lock", "Your saved entries stay on this Mac. Export makes a backup file."]] },
   { icon: "account_balance_wallet", tint: "#3ddc97", title: "Finance", sub: "Every day against a daily limit you set: green under it, red over it.",
     rows: [["credit_card", "Press the wallet, pull out a card, and you are in your year."], ["calendar_today", "Open a month, then press a day to log what you spent."], ["bolt", "⌘N logs an expense in one line: “kopi 25”."]] },
   { icon: "currency_bitcoin", tint: "#e6c877", title: "Trading", sub: "Crypto, Indonesian stocks and forex, each with a journal of its own.",
@@ -4676,6 +4676,7 @@ const SideNav = memo(({ api, rows, act, spy, spyKey, hidden, foot, home, arrange
     .filter((r, i, all) => all.findIndex((v) => v.id === r.id) === i)
     .filter((r) => words.every((w) => `${r.text} ${r.tip || ""} ${r.key ? kbTx(r.key) : ""}`.toLowerCase().includes(w))) : [];
   useEffect(() => { if (!open) setQuery(""); }, [open]);
+  useEffect(() => { askHub.go = (id) => api.current.go(id); return () => { askHub.go = null; }; }, []);
   useLayoutEffect(() => { document.body.classList.add("has-side"); return () => document.body.classList.remove("has-side"); }, []);
   // which part is on the line two fifths down the window: read once a frame while the page scrolls, and written only
   // when it changes. The parts are looked up again whenever one has left the page: a card puts its content there
@@ -8263,6 +8264,7 @@ const SettingsPop = ({ onClose, children, title, start }) => {
           </div>
         </SetGroup>
         <SetGroup title="Keyboard"><KbFold /></SetGroup>
+        {ASK_OK && <SetGroup title="Claude"><AskKey /></SetGroup>}
         <SetGroup title="App">
           {window.flowBackup && (() => {
             const [line, state, bad] = autoSaid();
@@ -16157,6 +16159,7 @@ function TradeTracker({ market, onHome, onApp, apps, onUsers, onReset, onRestore
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [view, setView] = useState("home");              // "home" (the dashboard, the first screen since 20 October 2026), "year", "month"
+  useLayoutEffect(() => { document.body.classList.toggle("ask-up", view === "year"); return () => document.body.classList.remove("ask-up"); }, [view]);      // (the Claude helper's button: above the calculator's)
   const [fromYear, setFromYear] = useState(false);     // month view opened from the year panel
   const [yearRise, setYearRise] = useState(false);     // rise-in for the header year (month -> year)
   const [yearShift, setYearShift] = useState(false);
@@ -18143,7 +18146,7 @@ function TradeTracker({ market, onHome, onApp, apps, onUsers, onReset, onRestore
       {partPop && PARTS[partPop] && <PartTestPop key={partPop} def={PARTS[partPop]} saved={testCfg.parts} where={`${MONTHS_FULL[month]} ${year}`}
                                                  onRun={(list) => { saveParts(list); runPart(list); }} onClose={() => setPartPop(null)} />}
 
-      {/* the position calculator: its button never moves with the page. Above the year arrows, or in the corner */}
+      {/* the position calculator: its button never moves with the page (and the Claude helper's stands above it). Above the year arrows, or in the corner */}
       <button className={`calc-fab glass${view === "year" ? " above" : ""}`} title={M.calc} aria-label={M.calc} onClick={openCalc}>
         <span className="msym">calculate</span>
       </button>
@@ -23825,6 +23828,8 @@ function HealthApp({ onHome, onApp, apps, onUsers, onReset, onRestore, onOther, 
   };
   const commit = (next) => { if (next === hRef.current) return; hRef.current = next; setH(next); persist(); };
   const up = (fn) => commit(fn(hRef.current));
+  // the Claude helper files through here while Health is on screen (askHealth)
+  useEffect(() => { askHub.health = loaded && !unreadable.current ? up : false; return () => { askHub.health = null; }; }, [loaded]);
   useEffect(() => () => offerUndo(null), []);        // (an Undo of the week cleared goes when Health leaves the screen)
   useEffect(() => {
     (async () => {
@@ -24819,6 +24824,296 @@ const FootLogo = ({ side, onHome, onApp, apps = { wallet: HOME_WALLET, trade: "c
 // React and every one of them was put in the page afresh; the performance rules)
 const InsB = ({ children }) => <b style={{ color: "#e8eaec", fontWeight: 700 }}>{children}</b>;
 
+/* ---------- the Claude helper (2 January 2027, his words: "like a chatbot on the bottom right, and it's small … I don't
+   have to do those things manually myself. The AI would do that for me") ----------
+   What he writes or says goes to Claude (electron/ask.cjs decides what is sent: his words, the date, his currency; never
+   what is saved), which answers with entries. askRead checks each one, askPutFin / askPutHealth file them, and the chat
+   lists what was really filed, with Undo. It only ever adds: there is no way in here to change or delete an entry, and
+   Undo takes back only what that message added. See [[notes/claude-helper]]. */
+const ASK_OK = typeof window !== "undefined" && !!window.flowAsk;
+const ASK_KEY_EV = "flow-ask-key";       // told when a key was saved or removed
+// kind: its symbol, what it is called, the longest name its place keeps
+const ASK_KINDS = {
+  expense: ["payments", "Expense", 120], income: ["savings", "Income", 120], plan: ["schedule", "Planned expense", 120], savings_goal: ["flag", "Savings goal", 60],
+  todo: ["check_circle", "To-do", 200], event: ["event", "Event", 60], project: ["rocket_launch", "Project", 40], project_goal: ["target", "Goal", 120], quote: ["format_quote", "Quote", 240],
+};
+const ASK_MONEY = ["expense", "income", "plan", "savings_goal"];
+const ASK_REP = { daily: "every day", weekdays: "on weekdays", weekly: "every week" };
+// Claude's answer, checked: { reply, add: [entries, each with the id it will have], bad: [{ say, tell }] }, or null when it
+// can't be read. `say` is for him; `tell` is what Claude hears of it next time, and never holds anything saved
+const askRead = (text, today) => {
+  let j = null;
+  try { j = JSON.parse(text); } catch (e) { return null; }
+  if (!j || !Array.isArray(j.entries)) return null;
+  const add = [], bad = [], day = (k) => hlDayOk(k) && hlKey(hlDate(k)) === k;
+  for (const e of j.entries.slice(0, 40)) {
+    const kind = e && ASK_KINDS[e.kind] ? e.kind : null;
+    if (!kind) continue;
+    const name = (typeof e.name === "string" ? e.name : "").replace(/\s+/g, " ").trim(), max = ASK_KINDS[kind][2];
+    const no = (why) => bad.push({ say: `${name.slice(0, 60) || ASK_KINDS[kind][1]}: ${why}`, tell: `${name.slice(0, 60) || kind}: ${why}` });
+    const out = { id: uid(), kind, name };
+    if (!name && (!ASK_MONEY.includes(kind) || kind === "savings_goal")) { no("it has no name"); continue; }
+    if (name.length > max) { no(`longer than ${max} letters`); continue; }
+    if (ASK_MONEY.includes(kind)) {
+      out.amount = Math.round(Number(e.amount) * (e.currency === "MYR" ? MYR_RATE : 1));
+      if (!(out.amount > 0) || out.amount > MAX_AMOUNT) { no("no amount"); continue; }
+    }
+    if (e.date !== undefined) {
+      if (!day(e.date)) { no("no clear day"); continue; }
+      out.date = e.date;
+      if (kind === "expense" && out.date > today) out.kind = "plan";       // money not spent yet is a plan, here as everywhere
+      if (kind === "plan" && out.date < today) { no("that day is over"); continue; }
+    } else if (["expense", "income", "plan", "todo", "event"].includes(kind)) { no("no clear day"); continue; }
+    if (kind === "todo") out.repeat = ASK_REP[e.repeat] ? e.repeat : "once";
+    if (kind === "event") {
+      if (!hlTimeOk(e.from) || !hlTimeOk(e.to) || e.from === e.to) { no("no start and end time"); continue; }
+      Object.assign(out, { from: e.from, to: e.to, place: hlText(e.place, 40).trim() });
+    }
+    if (kind === "project") {
+      if (e.by && (!day(e.by) || e.by <= today)) { no("its last day is not a day to come"); continue; }
+      out.by = e.by || "";
+    }
+    if (kind === "project_goal") {
+      out.project = hlText(e.project, 60).trim(); out.count = Math.round(Number(e.count)) || 1;
+      if (!out.project) { no("no project"); continue; }
+      if (out.count < 1 || out.count > 1e6) { no("no clear count"); continue; }
+    }
+    if (kind === "quote") out.by = hlText(e.by, 60).trim();
+    add.push(out);
+  }
+  return { reply: hlText(j.reply, 600).trim(), add, bad };
+};
+// into what finance has saved (`d`: latestData): only the lists that change
+const askPutFin = (d, add) => {
+  const p = {};
+  for (const { id, kind, name, amount, date } of add) {
+    if (kind === "expense") { const all = p.spending || d.spending; p.spending = { ...all, [date]: [...(all[date] || []).filter((it) => !it.zero), { id, amount, desc: name }] }; }
+    else if (kind === "income") { const all = p.incomes || d.incomes, mk = date.slice(0, 7); p.incomes = { ...all, [mk]: [...(all[mk] || []), { id, amount, desc: name, day: Number(date.slice(8)) }] }; }
+    else if (kind === "plan") p.plans = [...(p.plans || d.plans), { id, amount, desc: name, date }];
+    else p.goals = [...(p.goals || d.goals), { id, name, target: amount, deposits: [] }];
+  }
+  return p;
+};
+// back out again; a savings goal that has had money put into it since stays
+const askTakeFin = (d, ids) => {
+  const drop = (all) => Object.fromEntries(Object.entries(all).map(([k, l]) => [k, l.filter((x) => !ids.has(x.id))]).filter(([k, l]) => l.length || !all[k].length));
+  return { spending: drop(d.spending), incomes: drop(d.incomes), plans: d.plans.filter((x) => !ids.has(x.id)), goals: d.goals.filter((g) => !ids.has(g.id) || (g.deposits || []).length > 0) };
+};
+// into Health: { h, done, bad }. A project is found by its name here, on the Mac; a list that is full takes no more (it
+// would push out an old one)
+const askPutHealth = (h, add, today) => {
+  const done = [], bad = [], x = { ...h };
+  for (const e of [...add].sort((a, b) => (b.kind === "project") - (a.kind === "project"))) {
+    const { id, name } = e, no = (say, tell = "could not be added") => bad.push({ say: `${name.slice(0, 60)}: ${say}`, tell: `${name.slice(0, 60)}: ${tell}` });
+    if (e.kind === "todo") x.todos = [...x.todos, { id, text: name, from: e.date, rep: e.repeat === "weekly" ? "days" : e.repeat, dows: e.repeat === "weekly" ? [hlDow(e.date)] : [], len: 0, done: {}, skip: {} }];
+    else if (e.kind === "event") { x.classes = [...x.classes, { id, name, room: e.place, dow: hlDow(e.date), from: e.from, to: e.to, tint: 0, once: e.date }]; x.mine = hlMineWith(x, [hlNoteKey(name)], false); }
+    else if (e.kind === "quote") {
+      if (x.quotes.length >= 200) { no("the quotes are full (200)"); continue; }
+      x.quotes = [...x.quotes, { id, t: name, by: e.by }];
+    } else if (e.kind === "project") {
+      if (x.projects.some((p) => p.name.trim().toLowerCase() === name.toLowerCase())) { no("you already have a project with that name"); continue; }
+      if (x.projects.length >= HL_PROJ_MAX) { no(`there is room for ${HL_PROJ_MAX} projects`); continue; }
+      x.projects = [...x.projects, { id, name, why: "", look: HL_LOOKS[x.projects.length % HL_LOOKS.length], from: today, by: e.by, goals: [] }];
+    } else {
+      const q = e.project.toLowerCase(), same = x.projects.filter((p) => p.name.trim().toLowerCase() === q), near = same.length ? same : x.projects.filter((p) => p.name.toLowerCase().includes(q));
+      if (near.length !== 1) { no(x.projects.length ? `which project? You have ${x.projects.map((p) => p.name).join(", ")}` : "you have no project yet; ask for one first", `Flow found no single project called ${e.project}`); continue; }
+      if (near[0].goals.length >= HL_GOAL_MAX) { no("that project is full"); continue; }
+      e.project = near[0].name;
+      x.projects = x.projects.map((p) => (p === near[0] ? { ...p, goals: [...p.goals, { id, text: name, kind: e.count > 1 ? "count" : "tick", of: e.count, n: 0 }] } : p));
+    }
+    done.push(e);
+  }
+  return { h: x, done, bad };
+};
+// back out again; a project that has been given other goals since stays
+const askTakeHealth = (h, ids) => {
+  const out = (x) => !ids.has(x.id);
+  return { ...h, todos: h.todos.filter(out), classes: h.classes.filter(out), quotes: h.quotes.filter(out),
+           projects: h.projects.map((p) => (p.goals.some((g) => ids.has(g.id)) ? { ...p, goals: p.goals.filter(out) } : p)).filter((p) => out(p) || p.goals.length > 0) };
+};
+/* Health's entries live in HealthApp while it is on screen (askHub.health: its own way in; false while it is still reading
+   or could not read them) and only in the store otherwise. Saved entries that can't be read throw: nothing is written over them.
+   askHub.go: the side's own menu (SideNav), for "Open Settings" */
+const askHub = { health: null, go: null };
+const askHealth = async (fn) => {
+  if (askHub.health) { askHub.health(fn); return; }
+  if (askHub.health === false) throw new Error("Health is not ready");
+  let was = null;
+  try { was = await store.get(HL_KEY); } catch (e) { if (!e || e.message !== "not found") throw e; }
+  const d = was && was.value ? JSON.parse(was.value) : {};
+  if (!d || typeof d !== "object") throw new Error("saved health data unreadable");
+  await store.set(HL_KEY, JSON.stringify(fn(cleanHealth(d))));
+};
+// file what was read (`fin`: finance's way in, false when it can't be saved now): what really went in, and what did not
+const askFile = async (add, fin, today) => {
+  const hl = add.filter((e) => !ASK_MONEY.includes(e.kind)), mo = add.filter((e) => ASK_MONEY.includes(e.kind)), lost = (e) => ({ say: `${e.name || "Entry"}: it could not be saved`, tell: `${e.name}: could not be added` });
+  let done = [], bad = [];
+  if (hl.length) try { let r = null; await askHealth((h) => { r = askPutHealth(h, hl, today); return r.h; }); done = r.done; bad = r.bad; } catch (e) { done = []; bad = hl.map(lost); }
+  if (mo.length) { if (fin((d) => askPutFin(d, mo))) done = [...mo, ...done]; else bad = [...bad, ...mo.map(lost)]; }
+  return { done, bad };
+};
+// take it back: the names of what had to stay, or null when it could not be done
+const askTake = async (done, fin) => {
+  const ids = new Set(done.map((e) => e.id)), left = [];
+  try {
+    if (done.some((e) => !ASK_MONEY.includes(e.kind))) await askHealth((h) => { const n = askTakeHealth(h, ids); left.push(...n.projects.filter((p) => ids.has(p.id)).map((p) => p.name)); return n; });
+    if (done.some((e) => ASK_MONEY.includes(e.kind)) && !fin((d) => { const n = askTakeFin(d, ids); left.push(...n.goals.filter((g) => ids.has(g.id)).map((g) => g.name)); return n; })) return null;
+  } catch (e) { return null; }
+  return left;
+};
+// the chat as Claude gets it: what was said, its own answers as it gave them, and what became of them
+const askTurns = (msgs) => {
+  const out = [];
+  let note = "";
+  for (const m of msgs) {
+    if (m.me) { out.push({ role: "user", text: note + m.me }); note = ""; }
+    else if (m.raw) {
+      out.push({ role: "assistant", text: m.raw });
+      note = (m.bad.length ? `[Not added. ${m.bad.map((b) => b.tell).join("; ")}]\n` : "") + (m.gone ? "[The user took those entries back.]\n" : "");
+    }
+  }
+  return out;
+};
+const ASK_ERR = {
+  nokey: "There is no API key yet. Add it in Settings.", key: "Anthropic didn't accept the API key. Check it in Settings.", locked: "The Mac wouldn't open the saved key. Try again, or save it again in Settings.",
+  credit: "The API account has no credit left. You add some at platform.claude.com.", offline: "No connection to Claude.",
+  busy: "Claude is busy right now. Try again in a moment.", again: "The answer couldn't be used. Try again, or say it another way.",
+};
+const askDay = (k) => { const d = hlDate(k); return `${DOW_FULL[(d.getDay() + 6) % 7]} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`; };
+const askWhere = (e) => {
+  const what = ASK_KINDS[e.kind][1];
+  if (e.kind === "todo") return `${what} in Health · ${ASK_REP[e.repeat] ? `${ASK_REP[e.repeat]} from ` : ""}${askDay(e.date)}`;
+  if (e.kind === "event") return `${what} in Health · ${askDay(e.date)}, ${clk(e.from)} – ${clk(e.to)}`;
+  if (e.kind === "project") return `${what} in Health${e.by ? ` · until ${askDay(e.by)} ${e.by.slice(0, 4)}` : ""}`;
+  if (e.kind === "project_goal") return `${what} in ${e.project}${e.count > 1 ? ` · ${e.count} times` : ""}`;
+  if (e.kind === "quote") return `${what} in Health${e.by ? ` · ${e.by}` : ""}`;
+  return `${what} in Finance${e.date ? ` · ${askDay(e.date)}` : ""}`;
+};
+const AskClaude = memo(function AskClaude({ api, isMYR, on, hidden }) {
+  const [open, setOpen] = useState(false);
+  const [out, setOut] = useState(false);
+  const [msgs, setMsgs] = useState([]);        // { id, me } | { id, raw, reply, done, bad, gone?, left?, stuck? } | { id, err }
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(null);
+  const list = useRef(null), box = useRef(null);
+  useEffect(() => {
+    const look = () => window.flowAsk.ready().then((v) => setReady(!!v), () => setReady(false));
+    look();
+    window.addEventListener(ASK_KEY_EV, look);
+    return () => window.removeEventListener(ASK_KEY_EV, look);
+  }, []);
+  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [msgs, busy, open]);
+  useEffect(() => { if (open && ready && box.current) box.current.focus({ preventScroll: true }); }, [open, ready]);
+  if (hidden) return null;
+  const shut = () => { if (out) return; setOut(true); setTimeout(() => { setOpen(false); setOut(false); }, 170); };
+  const send = async () => {
+    const said = text.trim(), today = hlKey(new Date());
+    if (!said || busy) return;
+    const me = { id: uid(), me: said }, chat = [...msgs.filter((m) => !m.err), me];
+    setText(""); setBusy(true); setMsgs(chat);
+    let r = null;
+    try { r = await window.flowAsk.send(askTurns(chat), today, isMYR ? "MYR" : "IDR"); } catch (e) { r = { error: "again" }; }
+    const got = r && r.text ? askRead(r.text, today) : null;
+    if (!got) {       // nothing was added: what he wrote goes back into the box
+      setMsgs((ms) => [...ms.filter((m) => m.id !== me.id), { id: uid(), err: ASK_ERR[r && r.error] || ASK_ERR.again }]);
+      setText((t) => t || said);
+    } else {
+      const f = await api.current.file(got.add, today);
+      setMsgs((ms) => [...ms, { id: uid(), raw: r.text, reply: got.reply, done: f.done, bad: [...got.bad, ...f.bad] }]);
+    }
+    setBusy(false);
+  };
+  const undo = async (m) => {
+    const left = await api.current.take(m.done);
+    setMsgs((ms) => ms.map((x) => (x.id !== m.id ? x : left ? { ...x, gone: true, left, stuck: false } : { ...x, stuck: true })));
+  };
+  const onKey = (e) => {
+    if (e.key === "Escape") shut();
+    else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.target === box.current) { e.preventDefault(); send(); }
+    if (!e.metaKey) e.stopPropagation();       // typing here is not the page's shortcuts
+  };
+  return (
+    <>
+      <button className={`calc-fab glass ask-fab on-${on}${open ? " off" : ""}`} title="Claude: say it, and it is logged" aria-label="Claude" tabIndex={open ? -1 : 0} onClick={() => setOpen(true)}>
+        <span className="msym">chat</span>
+      </button>
+      {open && (
+        <div className={`ask glass lg-float${out ? " out" : ""}`} role="dialog" aria-label="Claude" onKeyDown={onKey} onWheel={(e) => e.stopPropagation()}>
+          <div className="ask-h"><b>Claude</b><button className="x-btn" style={S.closeBtn} aria-label="Close" onClick={shut}>✕</button></div>
+          <div className="ask-l" ref={list} aria-live="polite">
+            {ready === false ? (
+              <div className="ask-none">
+                <p>Claude needs an Anthropic API key before it can log things for you. Nothing is sent until there is one.</p>
+                <button className="bk-btn" onClick={() => { if (askHub.go) askHub.go("settings"); }}>Open Settings</button>
+              </div>
+            ) : msgs.length === 0 && !busy && <p className="ask-none">Say what to add: an expense, a plan with its cost, a to-do, a goal, a quote. Several at once is fine.</p>}
+            {msgs.map((m) => (m.me ? <div key={m.id} className="ask-me">{m.me}</div>
+              : m.err ? <div key={m.id} className="ask-bad" role="alert">{m.err}</div>
+              : (
+                <div key={m.id} className={`ask-a${m.gone ? " gone" : ""}`}>
+                  {m.done.map((e) => (
+                    <div key={e.id} className="ask-e">
+                      <span className="msym" aria-hidden="true">{ASK_KINDS[e.kind][0]}</span>
+                      <span className="ask-n"><b>{e.name || ASK_KINDS[e.kind][1]}</b><small>{askWhere(e)}</small></span>
+                      {e.amount > 0 && <span className="ask-v">{api.current.fmt(e.amount)}</span>}
+                    </div>
+                  ))}
+                  {m.bad.map((b, i) => <div key={i} className="ask-bad">Not added. {b.say}</div>)}
+                  {m.done.length > 0 && (
+                    <div className="ask-u">
+                      <span>{m.stuck ? "That couldn't be taken back. Try again." : !m.gone ? "Added" : m.left.length ? `Taken back, except ${m.left.join(", ")}: it has been used since` : "Taken back"}</span>
+                      {!m.gone && <button className="ask-undo" onClick={() => undo(m)}>Undo</button>}
+                    </div>
+                  )}
+                  {m.reply && <div className="ask-t">{m.reply}</div>}
+                  {!m.reply && !m.done.length && !m.bad.length && <div className="ask-t">There was nothing in that to add.</div>}
+                </div>
+              )))}
+            {busy && <div className="ask-dots" role="status" aria-label="Claude is reading"><i /><i /><i /></div>}
+          </div>
+          {ready && (
+            <div className="ask-f">
+              <textarea ref={box} rows={1} value={text} aria-label="What to add" placeholder="Dinner on Sunday, 200k" onChange={(e) => setText(e.target.value)} />
+              {window.flowAsk.dictate && (
+                <button className="ask-b" title="Speak: starts the Mac's Dictation" aria-label="Speak" onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => { box.current.focus(); window.flowAsk.dictate(); }}><span className="msym">mic</span></button>
+              )}
+              <button className="ask-b go" title="Send" aria-label="Send" disabled={!text.trim() || busy} onClick={send}><span className="msym">arrow_upward</span></button>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+});
+// Settings: the key. It goes to the shell, which keeps it encrypted, and is never shown again
+const AskKey = () => {
+  const [ready, setReady] = useState(null);
+  const [key, setKey] = useState("");
+  const [bad, setBad] = useState("");
+  useEffect(() => { window.flowAsk.ready().then((v) => setReady(!!v), () => setReady(false)); }, []);
+  const told = (v) => { setReady(v); setKey(""); setBad(""); window.dispatchEvent(new Event(ASK_KEY_EV)); };
+  const save = async (e) => {
+    e.preventDefault();
+    if (!key.trim()) return;
+    let r = null;
+    try { r = await window.flowAsk.keep(key); } catch (err) { /* said below */ }
+    if (r && r.ok) told(true);
+    else setBad(r && r.error === "shape" ? "That is not an API key: it starts with sk-ant-" : "This computer wouldn't keep the key. Try again");
+  };
+  return (
+    <div className="set-row">
+      <span className="set-k"><b>API key</b>{bad ? <small className="kb-bad">{bad}</small> : <SetSay>{ready ? "Saved, encrypted on this computer. Each message costs a little" : "From platform.claude.com. Each message costs a little"}</SetSay>}</span>
+      {ready ? <button className="bk-btn" onClick={() => window.flowAsk.forget().then(() => told(false), () => setBad("It couldn't be removed. Try again"))}>Remove</button>
+        : <form className="ask-key" onSubmit={save}>
+            <input className="pc-in" type="password" autoComplete="off" spellCheck={false} aria-label="Anthropic API key" placeholder="sk-ant-…" value={key} onChange={(e) => { setKey(e.target.value); setBad(""); }} />
+            <button className="bk-btn" type="submit">Save</button>
+          </form>}
+    </div>
+  );
+};
+
 export default function PnlCalendar() {
   const light = useTheme();
   const dev = useDevOpt();
@@ -25173,6 +25468,19 @@ export default function PnlCalendar() {
     const mine = saveChain.current;
     return mine.then(() => { if (saveChain.current === mine) { setSaving(false); latestData.pending = null; } });
   };
+  // the Claude helper's way in: into what is saved now, and false while there is nothing read to add to
+  const askApi = useRef(null);
+  const askFin = (fn) => {
+    if (!loaded || unreadable.current) return false;
+    const p = fn(latestData.current);
+    if (p.spending) setSpending(p.spending);
+    if (p.incomes) setIncomes(p.incomes);
+    if (p.plans) setPlans(p.plans);
+    if (p.goals) setGoals(p.goals);
+    persist(p);
+    return true;
+  };
+  askApi.current = { fmt, file: (add, today) => askFile(add, askFin, today), take: (done) => askTake(done, askFin) };
   // the Debts section's way in (a ref, so the section isn't redrawn every time this panel is)
   const debtApi = useRef(null);
   debtApi.current = { fmt, fmtLive, toIDR: amtToIDR, typed: dispStr, list: () => latestData.current.debts, save: (next) => { setDebts(next); persist({ debts: next }); } };
@@ -31710,6 +32018,55 @@ export default function PnlCalendar() {
         .undo-note.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
         .undo-note b { display: inline-block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; font-weight: 600; color: var(--c-ink-hi); }
         .undo-note .un-b { padding: 5px 12px; border: 0; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--c-ink-hi); background: rgba(255,255,255,0.09); cursor: pointer; transition: background .16s ease, transform .22s var(--ease); }
+        /* the Claude helper (AskClaude, 2 January 2027): its button has the calculator's look and stands in the corner, or
+           above what is there already (the year arrows, the calculator's button, or both: body.ask-up); the chat opens
+           over that corner, under every pop-up's dim */
+        .ask-fab.calc-fab.glass { transition: color .18s ease, opacity .18s ease, transform .22s var(--ease-soft), translate .55s var(--ease); }
+        .ask-fab.calc-fab.glass.on-year { translate: 0 -86px; }
+        .ask-fab.calc-fab.glass.on-trade { translate: 0 -60px; }
+        @media (max-width: 1420px) { .ask-fab.calc-fab.glass.on-trade { translate: 0 -122px; } }
+        body.ask-up .ask-fab.calc-fab.glass.on-trade { translate: 0 -146px; }
+        .ask-fab.calc-fab.glass.off { opacity: 0; pointer-events: none; }
+        .ask.glass { position: fixed; right: 26px; bottom: 26px; z-index: 31; width: 348px; max-height: min(540px, calc(100vh - 52px)); display: flex; flex-direction: column; gap: 8px; padding: 12px;
+                     border-radius: 22px; transform-origin: 100% 100%; animation: askIn .26s var(--ease) backwards; }
+        .ask.glass.out { animation: askOut .18s var(--ease-soft) both; }
+        @keyframes askIn { from { opacity: 0; transform: translateY(10px) scale(0.94); } to { opacity: 1; transform: none; } }
+        @keyframes askOut { to { opacity: 0; transform: translateY(8px) scale(0.96); } }
+        .ask-h { display: flex; align-items: center; justify-content: space-between; padding-left: 4px; font-size: 14px; color: var(--c-ink-hi); }
+        .ask-l { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 2px 4px; font-size: 13px; line-height: 1.45; color: var(--c-ink); overflow-wrap: anywhere; }
+        .ask-none { margin: 0; padding: 2px 0 6px; color: var(--c-ink-3); }
+        .ask-none p { margin: 0 0 10px; }
+        .ask-me { align-self: flex-end; max-width: 86%; padding: 7px 11px; border-radius: 14px; background: rgba(255,255,255,0.10); white-space: pre-wrap; animation: fadeDown .25s var(--ease) backwards; }
+        .ask-a { display: flex; flex-direction: column; gap: 7px; animation: fadeDown .3s var(--ease) backwards; }
+        .ask-e { display: flex; align-items: center; gap: 10px; transition: opacity .2s ease; }
+        .ask-a.gone .ask-e { opacity: 0.45; }
+        .ask-e .msym { font-size: 18px; color: var(--c-mute-hi); }
+        .ask-n { flex: 1; min-width: 0; }
+        .ask-n b { display: block; font-weight: 600; color: var(--c-ink-hi); }
+        .ask-n small { display: block; font-size: 11.5px; color: var(--c-mute-hi); }
+        .ask-v { font-weight: 700; color: var(--c-ink-hi); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .ask-u { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 27px; font-size: 12px; color: var(--c-mute-hi); }
+        .ask-undo { flex: none; padding: 5px 12px; border: 0; border-radius: 8px; font: inherit; font-weight: 600; color: var(--c-ink-hi); background: rgba(255,255,255,0.09); cursor: pointer; transition: background .16s ease, transform .22s var(--ease); }
+        .ask-undo:hover { background: rgba(255,255,255,0.16); }
+        .ask-undo:active, .ask-b:active { transform: scale(0.94); }
+        .ask-bad { font-size: 12.5px; color: var(--c-red-soft); }
+        .ask-dots { display: flex; gap: 5px; padding: 6px 2px; }
+        .ask-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--c-mute-hi); animation: askDot 1.1s ease-in-out infinite; }
+        .ask-dots i:nth-child(2) { animation-delay: .15s; } .ask-dots i:nth-child(3) { animation-delay: .3s; }
+        @keyframes askDot { 0%, 70%, 100% { opacity: 0.25; } 35% { opacity: 1; } }
+        .ask-f { display: flex; align-items: flex-end; gap: 6px; }
+        .ask-f textarea { flex: 1; min-width: 0; box-sizing: border-box; min-height: 36px; max-height: 120px; field-sizing: content; resize: none; padding: 8px 12px; border: 1px solid rgba(255,255,255,0.10); border-radius: 18px; outline: none;
+                          font: inherit; font-size: 13px; line-height: 18px; color: var(--c-ink); background: rgba(24,27,31,0.5); transition: border-color .18s ease; }
+        .ask-f textarea:focus { border-color: rgba(255,255,255,0.4); }
+        .ask-f textarea::placeholder { color: var(--c-mute); }
+        .ask-b { flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--c-ink); background: rgba(255,255,255,0.09); cursor: pointer;
+                 transition: background .16s ease, opacity .16s ease, transform .22s var(--ease); }
+        .ask-b:hover { background: rgba(255,255,255,0.16); }
+        .ask-b .msym { font-size: 19px; }
+        .ask-b.go { color: #14171a; background: #e8eaec; }
+        .ask-b.go:disabled { opacity: 0.35; cursor: default; }
+        .ask-key { display: flex; align-items: center; gap: 8px; }
+        .ask-key .pc-in { width: 190px; padding: 7px 10px; font-size: 12.5px; }
         /* the right-click menu (CtxMenu) and the command bar (CmdBar, ⌘P): fewer buttons, the actions kept (4 November 2026) */
         .ctx { position: fixed; z-index: 120; min-width: 200px; max-width: 300px; padding: 5px; border-radius: 14px; display: flex; flex-direction: column;
                animation: ctxIn .16s var(--ease) backwards; }
@@ -36993,6 +37350,7 @@ export default function PnlCalendar() {
       })()}
       <UndoNote />
       <CtxMenu />
+      {ASK_OK && <AskClaude api={askApi} isMYR={isMYR} on={view} hidden={!launched || yearIntro || greetOn} />}
       {xNote && <XcleanNote key={xNote.at} n={xNote.soon} onDone={() => setXNote(null)} />}
       {finShot && <FinShotSheet scan={finShot} money={{ cur, isMYR, toIDR: amtToIDR, show: dispStr, fmt, fmtLive }} today={keyOf(now.getFullYear(), now.getMonth(), now.getDate())}
                                 have={(k, v) => (spending[k] || []).some((it) => !it.zero && Math.abs(it.amount - v) < 1)} onAdd={addShot} onClose={() => { shotRun.current++; setFinShot(null); }} />}
