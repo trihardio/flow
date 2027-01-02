@@ -6,15 +6,25 @@ Back to [[HOME]] · [[notes/inbox]] · Checked against the code and git on 9 Nov
 - 1.3.3 (2 January 2027): the Claude chat. See [[notes/claude-helper]].
 - 1.3.2 (1 January 2027): the expenses reader on his real screenshots, Health's lag fix. 1.3.1 the same day: the picture readers, a quote a day, linked goals. See [[notes/installer]].
 
-## The Claude helper (2 January 2027): out in 1.3.3
-- **State**: finished but for a real answer: [[notes/claude-helper]]. To go back: "load before_ask_claude" (and take `ask.cjs` out of `electron/`).
-- **Waiting for him**: an API key in Settings › Claude, and which model (Opus 5.6 now, or Haiku 5.5 at about a fortieth of the cost: `ASK_MODEL`).
-- **Not checked**: a real answer from Claude, and the microphone button on his screen. Try the weekend sentence first once there is a key.
+## Finance's motion and empty states (2 January 2027): built, not released
+- **State**: finished in the source, not in his installed app. [[notes/dashboard]] "What is in a widget comes in", [[notes/year-month-panels]] (the last two items), [[notes/style]] (the last item). To go back: "load before_finance_motion".
+- **Waiting for him**: how it feels on his 120Hz screen; whether the wallets get fixed years (below).
 
-## Picture readers (1 January 2027): out in 1.3.1
+## A wallet for each year (his idea, for later)
+- His words, 2 January 2027: "the golden one was for 2026, and then the next one 2027, and then the next one is 2028. And then as the years goes by, it makes new wallets with new designs … I don't think it's a problem for now."
+- **Today the code counts from the current year** (`WALLETS`: `year: 0, 1, 2`), so since 1 January 2027 the first wallet stands for 2027, the second for 2028, the third for 2029, and 2026 has none. To hold each to its own year, `year` becomes the real year less the current one. Left alone: he said later.
+
+## The Claude helper (2 January 2027): out in 1.3.3
+- **State**: finished but for a real answer: [[notes/claude-helper]]. To go back: "load before_ask_claude" and take the `tools/ask/test.mjs` line out of `tools/check.sh` (the page no longer has what it tests). **Leave `electron/ask.cjs` where it is**: `main.cjs` loads it, and the app would not start without it.
+- **Waiting for him**: an API key in Settings › Claude, and which model (Opus 5.6 now, or Haiku 5.5 at about a fortieth of the cost: `ASK_MODEL`).
+- **Not checked**: a real answer from Claude, the microphone button, the real Keychain, the cost per message, Windows, lag on his screen. Once there is a key, send the weekend sentence first; if the chat says "The answer couldn't be used", look at the request in `electron/ask.cjs` before anything else. The full list: [[notes/claude-helper]] "Checked".
+
+## Picture readers (1 January 2027): out in 1.3.1 and 1.3.2
 - **State**: finished ([[notes/health]] "The picture readers, all of them"). To go back: "load before_better_reader".
 - **Out in 1.3.2**: the expenses reader rebuilt on his three real screenshots and 32 unseen ones, and a fault of 1.3.1's own fixed (a date lost in the vote). [[notes/finance-day]].
 - **Waiting for him**: whether a bank's wallet top-up should come unticked (it does now).
+- **If he sends a picture that reads wrong**: `node tools/ocr/fixtures.mjs --read <picture>` gives its lines; fix the rule in `finReadShot`, then keep the lines in `tools/ocr/fixtures` with the shops, amounts and card number made up (the repo is public). `npm run test-ocr` runs them all (64 on 1 January 2027). A layout nobody has tried will do worse than the tests: 42 of 66 rows were wholly right on first sight of the last new set.
+- **Not checked**: the sheet on the day panel's own Expenses row: the `finshot` journey did not reach a day on 1 January (it landed on the yearly panel), so the picture was pasted there; the sheet, its rows and what was saved were right.
 
 ## A quote a day, and goals linked to trading and finance (31 December 2026): out in 1.3.1
 - [[notes/health]] "A quote a day" and "Goals linked to the other sides". To go back: "load before_daily_quote".
@@ -30,7 +40,7 @@ Back to [[HOME]] · [[notes/inbox]] · Checked against the code and git on 9 Nov
 ## Moving pictures and their maker (31 December 2026): out in 1.3.0
 - **State**: finished. [[notes/health]] "The moving pictures" and "The maker"; in the code `SCN`, `Scn`, `HlScene`, `HL_PARTS`, `hlCleanScene`. To go back: "load before_animation_maker" (it holds the refine pass).
 - **Waiting for him**: how the 16 pictures and the maker look and feel; he has not said yet.
-- **Not checked**: his 120Hz screen (the hidden app drew every frame, 181 in 3 seconds, with two pictures moving). The refine pass's lag run overlapped with other tests and its numbers were thrown away: `homelag` and `cards` are worth one quiet run. Midnight on trading's year list and Health's day page was never watched happening.
+- **Not checked**: his 120Hz screen (the hidden app drew every frame, 181 in 3 seconds, with two pictures moving). The quiet lag run was done on 1 January 2027 and its two hitches were cured in 1.3.2 ([[notes/style-passes]] "Lag measured again"; to go back: "load before_lag_fix"). Left as it is: Health's day page takes 40 to 55ms (traced) to open from Home; if he feels it, mount the cards below the window a frame or two later. Midnight on trading's year list and Health's day page was never watched happening.
 
 ## Fewer buttons: passes left (4 November 2026)
 He chose "whole app, in passes", keep the look ([[notes/navigation-settings]] "Fewer buttons"). Done: the command bar, the right-click menu, Home (every side), Health's week / to-dos / assignments, finance and trading day rows, the journal's trades. Left, in this order, each checked with a journey before the next:

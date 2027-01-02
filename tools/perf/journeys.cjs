@@ -1476,7 +1476,8 @@ const look = async (c) => {
   const esc = async (wait = 850) => { c.key("Escape"); await c.sleep(wait); };
   await c.sleep(SPLASH_MS);
   const fresh = await c.js(`(() => { const el = document.querySelector('.acc-in'); if (!el) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'Flow'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-  if (fresh) { await c.sleep(400); await c.press(".acc-go"); await c.sleep(700); await c.press(".in-skip"); await c.sleep(3000); }
+  if (fresh) { await c.sleep(400); await c.press(".acc-go"); await c.sleep(700); await c.press(".in-skip"); await c.sleep(3000);
+    await c.js(`localStorage.setItem('flow-dev', '1'); location.reload(); true`); await c.sleep(SPLASH_MS + 1000); }      // the test-data button needs the developer options on
   await c.press(".wallet-unit.active"); await c.sleep(1400);
   await c.press(".wallet-unit.active .slot-card", 0, 0.5, 0.08); await c.sleep(1400);
   await c.press(".big-card"); await c.sleep(6500);
@@ -6108,6 +6109,107 @@ const projpast = async (c) => {
   await look("proj-past");
 };
 
+// Finance's openings (2 January 2027: widgets, the calendar, every pop-up coming in a piece at a time): each opening is
+// held still part-way for a still, then let go; the log says how many pieces were moving, the longest gap between frames,
+// and what was left unseen or still held once it had settled. `--part=home|cal|pops` does one part (`--shots`)
+const finmotion = async (c) => {
+  const part = (process.argv.find((a) => a.startsWith("--part=")) || "").slice(7);
+  const LEFT = `(() => { const host = document.querySelector('.warm-host'), out = [];
+    for (const e of document.querySelectorAll('[role="dialog"] > *, .wd-in *, .cell, .ycell, .spark')) { if (host && host.contains(e)) continue;
+      const s = getComputedStyle(e), busy = e.getAnimations().some((a) => a.playState !== 'finished' && a.effect.getTiming().iterations !== Infinity);
+      if (busy || (s.translate !== 'none' && s.translate !== '0px') || (s.scale !== 'none' && s.scale !== '1')) out.push((typeof e.className === 'string' ? e.className : e.tagName).slice(0, 24)); }
+    return out.slice(0, 6).join(' | ') || 'nothing'; })()`;
+  const open = async (name, act, times = [170, 420], wait = 1500) => {
+    await c.js(`(() => { window.__gaps = []; let p = performance.now(); const end = p + 1400; const f = (t) => { __gaps.push(t - p); p = t; if (t < end) requestAnimationFrame(f); }; requestAnimationFrame(f); })(); 0`);
+    const r = await act(); let was = 0, n = 0;
+    for (const t of c.shots ? times : []) {
+      await c.sleep(t - was); was = t;
+      n = await c.js(`(() => { const l = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getTiming().iterations !== Infinity); window.__held = l; l.forEach((a) => a.pause()); return l.length; })()`);
+      await c.shot(`${name}-${t}`); await c.js(`__held.forEach((a) => a.play()); 0`);
+    }
+    await c.sleep(wait);
+    c.log("OPEN", name, r === "missing" ? "MISSING" : "", "moving", n, "longest gap", c.shots ? "(held)" : await c.js(`Math.round(Math.max(...__gaps.slice(1)))`), "left:", await c.js(LEFT));
+    if (c.shots) await c.shot(`${name}-end`);
+  };
+  // what reaches the screen, nothing held: a small picture of the drawn frames, one every 90ms (`--part=frames --shots`)
+  const film = async (name, act, ms = 1500) => {
+    const got = []; let last = 0;
+    const onPaint = (e, _r, img) => { const im = img || e.image, t = Date.now(); if (im && t - last >= 85) { last = t; got.push([t, im.resize({ width: 720 }).toJPEG(80)]); } };
+    c.wc.on("paint", onPaint); const t0 = Date.now(); await act(); await c.sleep(ms); c.wc.removeListener("paint", onPaint);
+    got.forEach(([t, b]) => require("node:fs").writeFileSync(require("node:path").join(c.OUT, `${name}-${String(t - t0).padStart(4, "0")}.jpg`), b));
+    c.log("FILM", name, got.map(([t]) => t - t0).join(" "));
+  };
+  const click = (sel) => c.js(`(() => { const e = ${sel}; if (!e) return 'missing'; e.click(); return 'ok'; })()`);
+  const key = (k) => c.js(`window.dispatchEvent(new KeyboardEvent("keydown", { key: "${k}", metaKey: true, bubbles: true, cancelable: true })); 'ok'`);
+  const esc = async () => { c.key("Escape"); await c.sleep(600); };
+  const top = (y = 0) => c.js(`window.scrollTo({ top: ${y}, behavior: "instant" }); 0`);
+  const byText = (css, t) => `[...document.querySelectorAll('${css}')].find((b) => b.innerText.includes('${t}'))`;
+  await c.sleep(SPLASH_MS);
+  await c.press(".wallet-unit.active"); await c.sleep(1400); await c.press(".wallet-unit.active .slot-card", 0, 0.5, 0.08); await c.sleep(1400);
+  await c.press(".big-card"); await c.sleep(6500); await top();
+  if (part === "frames") {
+    await click(`document.querySelector('.dash-tools [aria-label="Calendar"]')`); await c.sleep(2200);
+    await film("home", () => click(`document.querySelector('.snav-home')`), 1900); await c.sleep(600);
+    await film("scroll", () => c.js(`window.scrollTo({ top: 620, behavior: "smooth" }); 0`), 1500);
+  }
+  if (!part || part === "home") {
+    await click(`document.querySelector('.dash-tools [aria-label="Calendar"]')`); await c.sleep(2200);
+    await open("home", () => click(`document.querySelector('.snav-home')`), [260, 520, 800]);
+    await open("home-below", async () => { await top(700); return "ok"; }, [120, 360]);
+    await top(); await c.sleep(400);
+    await click(`document.querySelector('.dash-tools [aria-label="Edit widgets"]')`); await c.sleep(1300);
+    await open("layouts", () => click(byText(".dash-tools .dg-btn", "Layouts"))); await esc();
+  }
+  if (!part || part === "cal") {
+    await open("year", () => click(`document.querySelector('.dash-tools [aria-label="Calendar"]')`), [200, 450]);
+    await open("month", async () => { await c.press(".ycell", 1); return "ok"; }, [200, 450], 2600);
+    await open("month-next", () => click(`document.querySelectorAll('.nav-arrow')[1]`), [150, 350], 2000);
+    await open("month-prev", () => click(`document.querySelectorAll('.nav-arrow')[0]`), [150, 350], 2000);
+    await c.press(".cell", 9); await c.sleep(1200); await top(500); if (c.shots) await c.shot("day");
+    await open("month-empty", async () => { await top(); for (let i = 0; i < 11; i++) { await click(`document.querySelectorAll('.nav-arrow')[1]`); await c.sleep(120); } return "ok"; }, [350], 2200);
+    await c.press(".cell", 9); await c.sleep(1200); await top(500); if (c.shots) await c.shot("day-empty"); await top();
+    await open("chart-empty", () => click(`document.querySelector('.chart-btn')`), [300], 1500); await esc();
+    await open("wrapped-empty", () => click(`document.querySelector('.month-big')`), [300], 1500); await esc();
+  }
+  if (!part || part === "pops") {
+    await click(`document.querySelector('.dash-tools [aria-label="Calendar"]')`); await c.sleep(2000); await c.press(".ycell", 0); await c.sleep(3000);
+    await open("settings", () => click(`document.querySelector('[aria-label="Settings"]')`)); await esc();
+    await open("worth", () => key("b")); await esc();
+    await open("plan", () => key("t")); await esc();
+    await open("splitbill", async () => { await click(`document.querySelector('.snav-burger')`); await c.sleep(700); return click(`[...document.querySelectorAll('.snav button')].find((b) => /Split bill/.test(b.innerText + (b.title || '') + (b.getAttribute('aria-label') || '')))`); }); await esc();
+    await open("range", () => click(`document.querySelector('.hero-range')`)); await esc();
+    await open("rule", () => click(`document.querySelector('.rule-pill, .limit-rule, .rule-start')`)); await esc();
+    await c.js(`document.querySelectorAll('.flow-card')[1].scrollIntoView({ block: 'start', behavior: 'instant' }); 0`); await c.sleep(2600);
+    await open("category", () => click(`document.querySelectorAll('.flow-label')[1]`)); await esc();
+    await c.js(`document.querySelector('.score-row').scrollIntoView({ block: 'center', behavior: 'instant' }); 0`); await c.sleep(2200);
+    await open("score", () => click(`document.querySelector('.score-row .info-btn, .score-row button')`)); await esc();
+    await c.js(`document.querySelectorAll('.flow-card')[0].scrollIntoView({ block: 'center', behavior: 'instant' }); 0`); await c.sleep(1800);
+    await open("weekend", () => click(byText(".flow-card button", "Weekend"))); await esc();
+  }
+  c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
+};
+
+// The same openings for lag (`--trace`, each twice), for report.cjs: run it on a build from before and the new one in turn
+const finlag = async (c) => {
+  const click = (sel) => c.js(`(() => { const e = ${sel}; if (e) e.click(); return !!e; })()`);
+  await c.sleep(SPLASH_MS);
+  await c.press(".wallet-unit.active"); await c.sleep(1400); await c.press(".wallet-unit.active .slot-card", 0, 0.5, 0.08); await c.sleep(1400);
+  await c.press(".big-card"); await c.sleep(6000);
+  for (const n of [1, 2]) {
+    await c.step(`year-${n}`, () => click(`document.querySelector('.dash-tools [aria-label="Calendar"]')`), 1500);
+    await c.step(`home-${n}`, () => click(`document.querySelector('.snav-home')`), 1700);
+    await c.step(`scroll-${n}`, () => c.js(`window.scrollTo({ top: 700, behavior: "smooth" }); 0`), 1300);
+    await c.js(`window.scrollTo({ top: 0, behavior: "instant" }); 0`); await click(`document.querySelector('.dash-tools [aria-label="Calendar"]')`); await c.sleep(1300);
+    await c.step(`month-${n}`, () => c.press(".ycell", 1), 1900);
+    await c.step(`next-${n}`, () => click(`document.querySelectorAll('.nav-arrow')[1]`), 1400);
+    await c.step(`settings-${n}`, () => click(`document.querySelector('[aria-label="Settings"]')`), 1100);
+    await c.step(`settings-shut-${n}`, async () => c.key("Escape"), 500);
+    await c.step(`rule-${n}`, () => click(`document.querySelector('.rule-pill, .limit-rule')`), 1100);
+    await c.step(`rule-shut-${n}`, async () => c.key("Escape"), 500);
+    await c.js(`document.querySelector('.snav-home').click(); 0`); await c.sleep(1600);
+  }
+};
+
 // Every Home widget at each of its own sizes (7 November 2026, his words: "review all of the widgets ui design … find bugs
 // or errors"): on the hunt profile's Dev account (test data on every side), finance, crypto and Health, one board per
 // size (all its Small ones, then Medium, Large, Extra large), zoomed to half, a still of each (two when it runs past the
@@ -6658,5 +6760,5 @@ const askWith = (part) => async (c) => {
   }
   c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
 };
-module.exports = { ask: askWith("finance"), asksides: askWith("sides"), hlday, editprobe, scnlag, goallink, scenes, refine, projects, numlist, clsasg, dayglide, finshot, hltitle, hlwrap, asgrich, wgmotion, glasstint, wgall, projpast, rulesince, rulepeek, duestack, golf, clsprof, hlfolder, dueshot, daily, bins, fewer, hlturn, uitour, hlkind, hldue, hlbarline, hlshop, uiastra, glasspanes, hlsleep, otherpop, edgeright, richnotes, roworder, asgfields, scorepop, wkfund, finsubs, expedit, hllessons, sidetidy, snavglass, hlarrange, hlasg, hltime, hltoday, footapps, avgwrap, edgesize, kbset, doneshots, donereal, doneglow, doneframes, hlhome, donebisect, donelag, lagtoday, stagekeys, fxdoor, worthit, morphframes, jumps, hintslide, editmorph, mergesmoke, lookall, sweep, press, polish, fixes, health, hbackup, hphone, splitdots, stackpre, stacks, incsplit, dashgap, rpcaret, incmonths, calcpad, glasslook, barcheck, timeplan, optlook4, optlook3, optfolds, optlook, rulelook, motion, motionpass, newlag, galmotion, exch2, details, exch, coldscroll, setlook, dashlook, homeenter, homelag, glassfade, dashfit, glassk, dashpre, dash, rulecheck, tileaudit, parttest, light, hunt, devacc, testdata, shotx, lagnew, tlook, safety, copyday, others, look, week, logpill, proj, backdrop, heads, year, launch, stage, intro, reset, finance, cards, pull, flow, term, idxj, hero, nospend, foot, keys, backup, dragmove, plans, pick, scoreinfo, trade: trading(false), stocks: trading(true), fx: trading("fx"), seedprep, dump, corners, firsts, rested, parts, imbox, items, bill, testlv, tiles, pxink, score81, fxdie,
+module.exports = { finmotion, finlag, ask: askWith("finance"), asksides: askWith("sides"), hlday, editprobe, scnlag, goallink, scenes, refine, projects, numlist, clsasg, dayglide, finshot, hltitle, hlwrap, asgrich, wgmotion, glasstint, wgall, projpast, rulesince, rulepeek, duestack, golf, clsprof, hlfolder, dueshot, daily, bins, fewer, hlturn, uitour, hlkind, hldue, hlbarline, hlshop, uiastra, glasspanes, hlsleep, otherpop, edgeright, richnotes, roworder, asgfields, scorepop, wkfund, finsubs, expedit, hllessons, sidetidy, snavglass, hlarrange, hlasg, hltime, hltoday, footapps, avgwrap, edgesize, kbset, doneshots, donereal, doneglow, doneframes, hlhome, donebisect, donelag, lagtoday, stagekeys, fxdoor, worthit, morphframes, jumps, hintslide, editmorph, mergesmoke, lookall, sweep, press, polish, fixes, health, hbackup, hphone, splitdots, stackpre, stacks, incsplit, dashgap, rpcaret, incmonths, calcpad, glasslook, barcheck, timeplan, optlook4, optlook3, optfolds, optlook, rulelook, motion, motionpass, newlag, galmotion, exch2, details, exch, coldscroll, setlook, dashlook, homeenter, homelag, glassfade, dashfit, glassk, dashpre, dash, rulecheck, tileaudit, parttest, light, hunt, devacc, testdata, shotx, lagnew, tlook, safety, copyday, others, look, week, logpill, proj, backdrop, heads, year, launch, stage, intro, reset, finance, cards, pull, flow, term, idxj, hero, nospend, foot, keys, backup, dragmove, plans, pick, scoreinfo, trade: trading(false), stocks: trading(true), fx: trading("fx"), seedprep, dump, corners, firsts, rested, parts, imbox, items, bill, testlv, tiles, pxink, score81, fxdie,
   "year-finance": yearpops("finance"), "year-crypto": yearpops("crypto"), "year-idx": yearpops("idx"), "year-fx": yearpops("fx") };

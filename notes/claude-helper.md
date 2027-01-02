@@ -2,7 +2,7 @@
 
 Back to [[HOME]] · Related: [[notes/shell]] · [[notes/finance-day]] · [[notes/weekly-plans]] · [[notes/money-flow-goals]] · [[notes/health]] · [[notes/navigation-settings]] · Code: [[notes/code-map#Claude helper]]
 
-A small chat at the bottom right (2 January 2027). Rassam's words: "Quickly add a Claude connection to the app. I can just type or like speech to the text. It's like a chatbot on the bottom right, and it's small … I don't have to do those things manually myself. The AI would do that for me." To go back: "load before_ask_claude" (the shell's half is not in it).
+A small chat at the bottom right (2 January 2027). Rassam's words: "Quickly add a Claude connection to the app. I can just type or like speech to the text. It's like a chatbot on the bottom right, and it's small … I don't have to do those things manually myself. The AI would do that for me." Out in 1.3.3. To go back: "load before_ask_claude" and take the `tools/ask/test.mjs` line out of `tools/check.sh`; leave `electron/ask.cjs`, which `main.cjs` loads and which does nothing by itself.
 
 ## What it does
 - One message, several entries. Each is checked, filed where the app already keeps its kind, and listed in the chat with where it went and one Undo for the message.
@@ -47,4 +47,10 @@ A small chat at the bottom right (2 January 2027). Rassam's words: "Quickly add 
 - `node tools/ask/test.mjs` (part of `npm run check`): hand-written answers through the app's own functions, Undo back to the exact start, what can't be used, what is sent. No request.
 - `tools/perf` journeys `ask` (finance) and `asksides` (Health, crypto), with `--ask`: a stand-in for Claude; stills in both looks.
 - The real shell, hidden, in a throwaway folder: key kept encrypted, sent, refused by Anthropic (a made-up key), removed.
-- **Not checked**: a real answer from Claude (no key yet, so neither the schema nor how well it understands him is proved), and the microphone button on his screen.
+- **Not checked** (2 January 2027; no key had been saved on his Mac yet):
+  - A real answer from Claude. Anthropic turned the made-up key away before reading the request, so the model's name, the schema, the effort setting and how well it understands him are all unproved. A request it refuses shows as "The answer couldn't be used" (`askAnswer`: any other status is `again`), which hides the reason: print the status and message there while looking for it.
+  - The microphone button: that the Mac has the command was checked, not that words arrive in the box.
+  - The real Keychain: the test ran with a stand-in for it. Whether the Mac asks after an update is an expectation, not something seen.
+  - The cost per message: reckoned from the length of the request. The true figure is in the Console after a few messages.
+  - Windows, and lag when the chat opens or closes (stills only, no timing).
+- **Known limit**: a plan ticked as done becomes an expense of its own, so Undo in the chat no longer takes that expense away, though it says "Taken back".

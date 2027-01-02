@@ -152,3 +152,4 @@ Named snapshots of `src/App.jsx`. How one is loaded and how a new one is made is
 - `before_lag_fix.jsx`: 1.3.1 as released, before a project's pictures came in six a frame and the goals' read of the other sides was spread out (1 January 2027).
 - `before_better_reader.jsx`: before the picture readers' rework (expenses, assignments, timetable; 1 January 2027); it has the quote a day and the linked goals. The shell's half is not in it.
 - `before_ask_claude.jsx`: 1.3.2 as released, before the Claude helper (2 January 2027). The shell's half is not in it.
+- `before_finance_motion.jsx`: 1.3.3 as released, before the calendar's wave, the widgets and pop-ups coming in a piece at a time, and the grey empty month (2 January 2027).

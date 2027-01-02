@@ -12099,7 +12099,7 @@ const DgFToday = ({ c, r, info, x }) => {
         <div className="wd-colh">Spent today{list.length > 1 ? <b>{list.length}</b> : null}</div>
         <div className="wd-rows">
           {expRows(rows)}
-          {!list.length && <small className="wd-note">{nospend ? "Marked as a no-spend day." : "Nothing spent yet today."}</small>}
+          {!list.length && <small className="wd-note" style={{ margin: "4px 0" }}>{nospend ? "Marked as a no-spend day." : "Nothing spent yet today."}</small>}
         </div>
         <div className="wd-end r">{add}</div>
       </div>
@@ -14574,10 +14574,58 @@ const dgMorph = (el, was, off) => {
   if (moved) warm.moved = performance.now() + DGM_MS;
   return now;
 };
-const DashWidget = memo(({ it, cls, ctx, i, still, pitch, empty }) => {
+// a pop-up that has settled is marked, so what is added to it later does not wait its turn (popPart, in the styles)
+if (typeof document !== "undefined") document.addEventListener("animationstart", (e) => {
+  if (e.animationName === "modalPop") setTimeout(() => { e.target.dataset.up = ""; }, 1000);
+});
+/* What is in a widget comes in once its pane is seen (2 January 2027, his words: "make the more moving animations … on the
+   widgets"). A pane rose with everything already standing in it, and the ones below the window had played by the time he
+   scrolled to them. Now the insides are put in when a fifth of the pane shows, so its figures count, its bars grow and its
+   ring turns in front of him, and dgEnter brings the rest in: the symbol, the lines, the rows, a calendar's days as a
+   wave. On a board just opened each waits for its own pane (45ms apart, as dgRise). Once in, it stays in. Only `opacity`
+   and the separate `translate` / `scale` / `rotate`, so no hover, bar or dgMorph is fought over.
+   [what, from, first delay, delay between, ms] */
+const DGE = [
+  [".wd-ico", { opacity: 0, scale: 0.4, rotate: "-28deg" }, 0, 0, 560],
+  [".wd-sub, .wd-colh, .wd-one, .wd-foot, .wd-note, .wd-end", { opacity: 0, translate: "0 7px" }, 90, 40, 460],
+  [".wd-row, .wd-tr", { opacity: 0, translate: "0 12px" }, 90, 50, 520],
+  [".wd-stat, .wd-side", { opacity: 0, translate: "0 9px" }, 170, 60, 500],
+  [".wd-act", { opacity: 0, scale: 0.72 }, 40, 60, 560],
+  [".wd-stack > i, .wd-meter > i", { scale: "0 1" }, 140, 45, 720],
+  [".wd-empty > *", { opacity: 0, translate: "0 9px" }, 60, 65, 500],
+  [".wd-chart svg", { opacity: 0, scale: "1 0.15" }, 60, 0, 820],
+];
+const dgEnter = (el) => {
+  if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const go = (n, from, delay, ms) => n.animate([from, {}], { duration: ms, delay, easing: DGM_EASE, fill: "backwards" });
+  for (const [css, from, d0, gap, ms] of DGE) el.querySelectorAll(css).forEach((n, j) => go(n, from, d0 + Math.min(j, 9) * gap, ms));
+  // a calendar's days, from its top left corner to its bottom right
+  el.querySelectorAll(".wd-cal").forEach((cal) => [...cal.children].forEach((n, j) => { if (n.className) go(n, { opacity: 0, scale: 0.3 }, 80 + ((j % 7) + Math.floor(j / 7)) * 32, 520); }));
+  warm.moved = performance.now() + 900;
+};
+// false until a fifth of the element shows (at once in a preview, or inside a stack, which waits as one box)
+const useSeen = (ref, at, i) => {
+  const [seen, setSeen] = useState(at);
+  useEffect(() => {
+    const el = ref.current;
+    if (seen || !el) return;
+    let t = 0, first = true;
+    const io = new IntersectionObserver((es) => {
+      if (!es[es.length - 1].isIntersecting) { first = false; return; }
+      io.disconnect();
+      t = setTimeout(() => setSeen(true), first && el.closest(".dg-board.enter") ? (i || 0) * 45 : 0);
+    }, { threshold: 0.2 });
+    io.observe(el);
+    return () => { io.disconnect(); clearTimeout(t); };
+  }, [seen]);
+  return seen;
+};
+const DashWidget = memo(({ it, cls, ctx, i, still, pitch, empty: bare, inStack }) => {
   const info = dgInfo(it.id, ctx.M), Body = DG_BODY[it.id];
-  const root = useRef(null), was = useRef(null);
+  const root = useRef(null), was = useRef(null), came = useRef(false);
+  const seen = useSeen(root, !!(still || inStack), i), empty = bare || !seen;
   useLayoutEffect(() => { was.current = dgMorph(root.current, was.current, still || empty || DGM_OFF.has(it.id)); });
+  useLayoutEffect(() => { if (!empty && !still && !came.current) { came.current = true; dgEnter(root.current); } }, [empty]);
   return (
     <div ref={root} className="wdg" data-c={cls} data-w={it.id} style={{ "--wc": info.hue, "--i": i || 0 }}>
       <i className="wd-glow" aria-hidden="true" />
@@ -14593,7 +14641,11 @@ const DashWidget = memo(({ it, cls, ctx, i, still, pitch, empty }) => {
    right edge say which one shows, and a press on one goes there. Once it rests the board is told (onTurn) and keeps
    the one on show. Only that one and its neighbours draw their insides; the others are their panes alone till they come
    near. The lift, the press and the comings in are the stack's, not each pane's (the box clips its panes) */
-const DgStack = memo(({ it, ctx, i, pitch, empty, onTurn }) => {
+const DgStack = memo(({ it, ctx, i, pitch, empty: bare, onTurn }) => {
+  const frameAt = useRef(null), seen = useSeen(frameAt, false, i), empty = bare || !seen;
+  // the one on show first; its neighbours once it has come in (drawn together they took a frame or two out of a scroll)
+  const [near, setNear] = useState(false);
+  useEffect(() => { if (!seen) return; const t = setTimeout(() => setNear(true), 900); return () => clearTimeout(t); }, [seen]);
   const box = useRef(null), dots = useRef(null), t = useRef(0), atR = useRef(0);
   const n = it.st.length, at = Math.min(n - 1, it.at || 0);
   atR.current = at;
@@ -14622,11 +14674,11 @@ const DgStack = memo(({ it, ctx, i, pitch, empty, onTurn }) => {
   }, [it.k, onTurn]);
   const go = (j) => { const el = box.current; if (el) el.scrollTo({ top: j * el.clientHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   return (
-    <div className="dg-stack" style={{ "--i": i || 0 }}>
+    <div className="dg-stack" ref={frameAt} style={{ "--i": i || 0 }}>
       <div className="dg-stk" ref={box}>
         {pages.map((p, j) => (
           <div key={p.id} className="dg-pg" ref={(el) => { if (el) el.inert = j !== at; }}>
-            <DashWidget it={p} cls={dgCls(p)} ctx={ctx} pitch={pitch} empty={empty || Math.abs(j - at) > 1} />
+            <DashWidget it={p} cls={dgCls(p)} ctx={ctx} pitch={pitch} empty={empty || Math.abs(j - at) > (near ? 1 : 0)} inStack />
           </div>
         ))}
       </div>
@@ -25926,6 +25978,9 @@ export default function PnlCalendar() {
   const monthLabelFull = `${MONTHS_FULL[month]} ${year}`;
 
   const dayTotal = (d) => (spending[keyOf(year, month, d)] || []).reduce((s, it) => s + it.amount, 0);
+  // which side the calendar's tiles come in from: 1 stepping to a later month, -1 to an earlier one, 0 when the month is opened
+  const calWas = useRef(null), calDir = useRef(0), calAt = view === "month" ? year * 12 + month : null;
+  if (calWas.current !== calAt) { calDir.current = calWas.current === null || calAt === null ? 0 : Math.sign(calAt - calWas.current); calWas.current = calAt; }
   // the month's biggest day over the limit: the red bars are measured against it (see the day tiles)
   const overTop = useMemo(() => {
     let top = 0;
@@ -28405,9 +28460,9 @@ export default function PnlCalendar() {
           </div>
 
           {r.empty ? (
-            <div className="wr-tile wr-hero" style={{ "--acc": "#6d757d", minHeight: 220, animationDelay: "100ms" }}>
+            <div className="wr-tile wr-hero" style={{ "--acc": "#6d757d", minHeight: 0, animationDelay: "100ms" }}>
               <div style={S.wrLabel}>{title}</div>
-              <div style={{ ...S.wrHeroNum, fontSize: 40, color: "#8e969e" }}>Nothing logged yet</div>
+              <div style={{ ...S.wrHeroNum, fontSize: 32, color: "#8e969e" }}>Nothing logged yet</div>
               <div style={S.wrHeroSub}>Add some expenses or income for this {isYear ? "year" : "month"} and your recap will fill in.</div>
             </div>
           ) : (
@@ -28868,6 +28923,13 @@ export default function PnlCalendar() {
       ? Array.from({ length: Math.floor(N / 5) }, (_, k) => ({ x: PL + (((k + 1) * 5) / N) * iw, label: String((k + 1) * 5) }))
       : MONTHS_SHORT.map((nm, m) => ({ x: X(m), label: nm })));
     // (a plain function, not a component made in this render: one made here was a new kind of element at every render)
+    // a chart with nothing in it says so, and what fills it (it was a big grey N/A)
+    const chartNone = (say, how) => (
+      <g className="ch-none" textAnchor="middle">
+        <text x={PL + iw / 2} y={PT + ih / 2 - 2} fill="#c7cdd2" fontSize="17" fontWeight="700">{say}</text>
+        <text x={PL + iw / 2} y={PT + ih / 2 + 20} fill="#8e969e" fontSize="12">{how}</text>
+      </g>
+    );
     const tooltipEl = ({ x, y, label }) => (
       <g key={label} className="ch-tip" pointerEvents="none">
         <line x1={x} y1={PT} x2={x} y2={PT + ih} stroke="#4a5055" strokeWidth="1" />
@@ -28981,7 +29043,7 @@ export default function PnlCalendar() {
             <text key={i} className="axis-fade" style={{ animationDelay: `${60 + i * 18}ms` }} x={t.x} y={PT + ih + 20} fill="#8a9299" fontSize="11" textAnchor="middle">{t.label}</text>
           ))}
           {!hasAny ? (
-            <text x={PL + iw / 2} y={PT + ih / 2 + 14} fill="#4a5055" fontSize="44" fontWeight="800" textAnchor="middle">N/A</text>
+            chartNone("Nothing logged yet", "Log a day and its line starts here")
           ) : (
             <Fragment key={pk}>
               {zeroY < PT + ih - 0.5 && <line className="ch-slide" x1={PL} y1="0" x2={W - PR} y2="0" style={{ transform: `translateY(${zeroY}px)` }} stroke="#6d757d" strokeWidth="1" strokeDasharray="3 4" />}
@@ -29053,7 +29115,7 @@ export default function PnlCalendar() {
           <text key={i} className="axis-fade" style={{ animationDelay: `${60 + i * 18}ms` }} x={t.x} y={PT + ih + 20} fill="#8a9299" fontSize="11" textAnchor="middle">{t.label}</text>
         ))}
         {!hasAny ? (
-          <text x={PL + iw / 2} y={PT + ih / 2 + 14} fill="#4a5055" fontSize="44" fontWeight="800" textAnchor="middle">N/A</text>
+          chartNone(showExp ? "Nothing spent yet" : "No income yet", showExp ? "Log an expense and it shows here" : "Log an income and it shows here")
         ) : (
           <Fragment key={pk}>
             {cmpOn && <GhostLine key={`g${cmpOn.label}`} pts={tops(showExp ? cmpOn.exp : cmpOn.inc)} PL={PL} Y={Y} lead />}
@@ -33668,6 +33730,29 @@ export default function PnlCalendar() {
           0%   { opacity: 0; transform: translateY(12px) scale(0.95); }
           100% { opacity: 1; transform: translateY(0) scale(1); }
         }
+        /* the calendar's tiles and the year's months: a wave from the top left corner; stepping months, from that side (--cx) */
+        @keyframes calIn { from { opacity: 0; transform: translate(var(--cx, 0px), 20px) scale(0.86); } }
+        @keyframes sparkUp { from { transform: scaleY(0); } }
+        .ycell > .spark { transform-origin: 50% 100%; }
+        .year-block.active .ycell > .spark { animation: sparkUp .9s var(--ease) backwards; animation-delay: calc(240ms + var(--w, 0) * 46ms); }
+        .ch-none { animation: fadeIn .5s ease .35s backwards; }
+        /* What is in a pop-up comes in a piece at a time behind its pane (2 January 2027, his words: "on all of the windows as
+           well when opened"): every pop-up but those with an entrance of their own. A new one has it by itself. :where()
+           keeps it weaker than any class, so a piece with an animation of its own keeps that. Once the pane has settled
+           (data-up, set by the listener above DashWidget) a piece that is added later comes in without waiting its turn */
+        :where(.glass[role="dialog"]:not(.lg-float, .hl-nt, .ql, .cmd, .dg-gal, .fx-sheet, .wr-modal, .pc-modal)) > :where(*) {
+          animation: popPart .52s var(--ease) backwards; animation-delay: calc(70ms + var(--pp, 9) * 36ms); }
+        :where(.glass[role="dialog"]) > :where(:nth-child(1)) { --pp: 0; }
+        :where(.glass[role="dialog"]) > :where(:nth-child(2)) { --pp: 1; }
+        :where(.glass[role="dialog"]) > :where(:nth-child(3)) { --pp: 2; }
+        :where(.glass[role="dialog"]) > :where(:nth-child(4)) { --pp: 3; }
+        :where(.glass[role="dialog"]) > :where(:nth-child(5)) { --pp: 4; }
+        :where(.glass[role="dialog"]) > :where(:nth-child(6)) { --pp: 5; }
+        :where(.glass[role="dialog"]) > :where(:nth-child(7)) { --pp: 6; }
+        :where(.glass[role="dialog"]) > :where(:nth-child(8)) { --pp: 7; }
+        :where(.glass[role="dialog"]) > :where(:nth-child(9)) { --pp: 8; }
+        :where(.glass[role="dialog"][data-up]) > :where(*) { animation-delay: 0s; }
+        @keyframes popPart { from { opacity: 0; translate: 0 14px; } }
         @keyframes popIn {
           0% { opacity: 0; transform: scale(0.85); }
           25% { opacity: 0.6; }
@@ -34200,6 +34285,18 @@ export default function PnlCalendar() {
         @container (max-width: 21px) { .wd-day.on i::before { opacity: calc(var(--k, 0) * 0.7); } .wd-day.on i::after { display: none; } }
 
         /* lists of names and trades */
+        /* a widget's symbol answers the pointer with a small move of its own kind, once each time it comes in */
+        .dg-board:not(.edit) .dg-cell:hover .wd-ico { animation: icoHop .62s var(--ease); }
+        .dg-board:not(.edit) .dg-cell:hover :is([data-w="fcal"], [data-w="fmonth"], [data-w="cal"]) .wd-ico { animation-name: icoFlip; }
+        .dg-board:not(.edit) .dg-cell:hover :is([data-w="fweek"], [data-w="fyear"], [data-w="year"], [data-w="pnl"]) .wd-ico { animation-name: icoGrow; transform-origin: 50% 82%; }
+        .dg-board:not(.edit) .dg-cell:hover :is([data-w="fcats"], [data-w="win"], [data-w="fxch"], [data-w="xch"]) .wd-ico { animation-name: icoSpin; }
+        .dg-board:not(.edit) .dg-cell:hover [data-w="fgoals"] .wd-ico { animation-name: icoWave; transform-origin: 20% 90%; }
+        .dg-board:not(.edit) .dg-cell:hover .wd-flame .msym { animation: icoGrow .7s var(--ease); transform-origin: 50% 90%; }
+        @keyframes icoHop { 35% { transform: translateY(-4px) rotate(-9deg); } 70% { transform: translateY(1px) rotate(3deg); } }
+        @keyframes icoFlip { from { transform: perspective(90px) rotateX(0deg); } to { transform: perspective(90px) rotateX(-360deg); } }
+        @keyframes icoGrow { 30% { transform: scaleY(0.55); } 62% { transform: scaleY(1.2); } }
+        @keyframes icoSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes icoWave { 25% { transform: rotate(-16deg); } 55% { transform: rotate(11deg); } 80% { transform: rotate(-5deg); } }
         /* a list is cut off at its top and bottom only: cut at its sides as well, a row's highlight (which stands out
            past the row's text) was sliced flat at both ends (20 October 2026, his picture of a Recent spending row) */
         .wd-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; overflow-x: visible; overflow-y: clip; }
@@ -34216,6 +34313,8 @@ export default function PnlCalendar() {
         .wd-rt b { display: block; font-size: 13px; font-weight: 600; color: var(--c-ink-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .wd-rt b.wd-rtf { display: flex; align-items: center; gap: 6px; }
         .wd-rt small { font-size: 11px; color: var(--c-mute-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .wd-stack > i, .wd-meter > i { transform-origin: left; }
+        .wd-chart svg { transform-origin: 50% 100%; }
         .wd-rbar { display: block; height: 3px; margin-top: 4px; border-radius: 99px; opacity: 0.75; transform-origin: left; animation: wdGrowX .6s var(--ease) backwards; }
         @keyframes wdGrowX { from { transform: scaleX(0); } to { transform: scaleX(1); } }
         .wd-rv { flex: none; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; color: var(--c-ink-hi); }
@@ -34900,6 +34999,8 @@ export default function PnlCalendar() {
         @media (prefers-reduced-motion: reduce) {
           html, body { scroll-behavior: auto; }
           @keyframes mvIn { from { opacity: 0; } }
+          @keyframes calIn { from { opacity: 0; } } @keyframes popPart { from { opacity: 0; } } @keyframes sparkUp {}
+          @keyframes icoHop {} @keyframes icoFlip {} @keyframes icoGrow {} @keyframes icoSpin {} @keyframes icoWave {}
           @keyframes modalPop { from { opacity: 0; } to { opacity: 1; } }
           @keyframes modalPopOut { from { opacity: 1; } to { opacity: 0; } }
           @keyframes openFall { to { opacity: 0; } }
@@ -36567,7 +36668,7 @@ export default function PnlCalendar() {
                           return (
                             <div key={name} className={`ycell${m < 4 ? " tip-below" : ""}${later ? " later" : ""}`}
                                  style={{ ...S.yearCell, background: later ? "rgba(255,255,255,0.014)" : bg, borderColor: border,
-                                          animation: active ? `tileIn .42s var(--ease) ${m * 22}ms backwards` : "none" }}
+                                          animation: active ? `calIn .6s var(--ease) ${((m % 4) + Math.floor(m / 4)) * 46}ms backwards` : "none", "--w": (m % 4) + Math.floor(m / 4) }}
                                  onClick={() => { if (active) { setYear(yr); setMonth(m); setSelected(null); setFromYear(true); setView("month"); setTimeout(() => setFromYear(false), 1100); } }}>
                               {/* under the pointer, as on a day tile: what came in and went out, and what the month made
                                   against the daily limit, which is the figure its own page leads with (the box itself is
@@ -36731,7 +36832,7 @@ export default function PnlCalendar() {
           </div>
 
           {/* the month at a glance: one card in the colour of the month's result, the figure big, four tiles under the bar */}
-          <div data-mv="" className="hero" style={{ "--hc": stats.pnl >= 0 ? "#3ddc97" : "#ff5d6c" }}>
+          <div data-mv="" className="hero" style={{ "--hc": !stats.greenDays && !stats.redDays ? "#8fa3b8" : stats.pnl >= 0 ? "#3ddc97" : "#ff5d6c" }}>
             <div className="hero-head">
               <span className="hero-lead">
                 <span className="hero-tag"><i />PnL this month</span>
@@ -36762,7 +36863,7 @@ export default function PnlCalendar() {
             </div>
             <div className="hero-num">
               <CountNum value={stats.pnl} duration={660}
-                        render={(n, b, sp) => pxSeps(`${n >= 0 ? "+" : ""}${fmtLive(n, b, sp)}`)} />
+                        render={(n, b, sp) => pxSeps(`${n >= 0 && (stats.greenDays || stats.redDays) ? "+" : ""}${fmtLive(n, b, sp)}`)} />
             </div>
             <div className="hero-bar">
               <div>
@@ -36787,20 +36888,20 @@ export default function PnlCalendar() {
                 <span className="ht-val" style={{ color: totalIncome > 0 ? remainColor(remaining) : "#aab1b8" }}><CountNum value={remaining} duration={560} render={fmtLive} /></span>
                 <span className="ht-sub">{totalIncome > 0 ? `of ${fmt(totalIncome)} income` : "no income logged yet"}</span>
               </div>
-              <div className="hero-tile" style={{ "--tc": "#ff5d6c" }}>
+              <div className="hero-tile" style={{ "--tc": stats.spent ? "#ff5d6c" : "#8e969e" }}>
                 <span className="ht-cap">Spent</span>
                 <span className="ht-val"><CountNum value={stats.spent} duration={560} render={fmtLive} /></span>
-                <span className="ht-sub"><CountNum value={totalIncome > 0 ? (stats.spent / totalIncome) * 100 : 0} duration={560} render={(n) => Math.round(n)} />% of income</span>
+                <span className="ht-sub">{totalIncome > 0 ? <><CountNum value={(stats.spent / totalIncome) * 100} duration={560} render={(n) => Math.round(n)} />% of income</> : "this month"}</span>
               </div>
-              <div className="hero-tile" style={{ "--tc": "#3ddc97" }}>
+              <div className="hero-tile" style={{ "--tc": stats.greenDays ? "#3ddc97" : "#8e969e" }}>
                 <span className="ht-cap">Under the limit</span>
                 <span className="ht-val"><CountNum value={stats.greenDays} duration={560} render={(n) => Math.round(n)} /> <small>{stats.greenDays === 1 ? "day" : "days"}</small></span>
-                <span className="ht-sub" style={{ color: "#3ddc97" }}>+<CountNum value={stats.greenSum} duration={560} render={fmtLive} /></span>
+                <span className="ht-sub" style={stats.greenDays ? { color: "#3ddc97" } : undefined}>{stats.greenDays ? "+" : ""}<CountNum value={stats.greenSum} duration={560} render={fmtLive} /></span>
               </div>
-              <div className="hero-tile" style={{ "--tc": "#ff5d6c" }}>
+              <div className="hero-tile" style={{ "--tc": stats.redDays ? "#ff5d6c" : "#8e969e" }}>
                 <span className="ht-cap">Over the limit</span>
                 <span className="ht-val"><CountNum value={stats.redDays} duration={560} render={(n) => Math.round(n)} /> <small>{stats.redDays === 1 ? "day" : "days"}</small></span>
-                <span className="ht-sub" style={{ color: "#ff5d6c" }}><CountNum value={stats.redSum} duration={560} render={fmtLive} /></span>
+                <span className="ht-sub" style={stats.redDays ? { color: "#ff5d6c" } : undefined}><CountNum value={stats.redSum} duration={560} render={fmtLive} /></span>
               </div>
             </div>
             <div className="hero-range-row">
@@ -36811,7 +36912,7 @@ export default function PnlCalendar() {
           </div>
 
           <div data-mv="" className="cal-wrap">
-          <div key={`grid-${year}-${month}`} ref={calGrid} style={S.grid}>
+          <div key={`grid-${year}-${month}`} ref={calGrid} style={{ ...S.grid, "--cx": `${calDir.current * 44}px` }}>
             {/* the daily limit is said once, at the right end of the weekday row (it stood on every tile as "/50Rb") */}
             {DOW.map((d, i) => <div key={i} className={i === 6 ? "dow-last" : undefined} style={S.dowCell}>{d}{i === 6 && <span className="dow-limit" title="The daily limit: every day's bar and figure are measured against it">limit {fmt(dailyLimit)}</span>}</div>)}
             {cells.map((d, i) => {
@@ -36829,23 +36930,25 @@ export default function PnlCalendar() {
                  any more (the figure says it); an income keeps its green dot, the only sign of it on the calendar. */
               const border = selected === d ? "#ffffff" : d === todayNum ? "#7fb6e0" : TILE.emptyLine;
               const dayPnl = dailyLimit - spent;
-              const dots = dIncomes.map(() => "g");
+              const dots = dIncomes.map(() => "g"), wave = (i % 7) + Math.floor(i / 7);
               const dayKey = keyOf(year, month, d), ghosts = (dotGhosts[dayKey] || []).filter((t) => t === "g");
               return (
                 <div key={d} data-day={d} className={`cell${i < 7 ? " tip-below" : ""}${d === todayNum ? " today" : ""}${has && spent > dailyLimit ? " over" : ""}`}
-                     style={{ ...S.cell, background: TILE.empty, borderColor: border, animation: `tileIn .4s var(--ease) ${d * 12}ms backwards` }}
+                     style={{ ...S.cell, background: TILE.empty, borderColor: border, animation: `calIn .56s var(--ease) ${wave * 30}ms backwards` }}
                      onClick={() => { setSelected(d); setNewAmt(""); setNewDesc(""); setNewIncAmt(""); setNewIncDesc(""); }}>
                   {/* the bar is the day against the daily limit: full at the limit (130 of 150 is nearly full, and it is
                       yellow from nine tenths on). Over the limit it is red and says something else: that day's share
                       of the month's spending, the month's biggest red day standing full and never under a tenth */}
-                  {has && spent > 0 && <i className="cbar" style={{ "--bd": `${90 + d * 4}ms`, color,
+                  {has && spent > 0 && <i className="cbar" style={{ "--bd": `${200 + wave * 34}ms`, color,
                     "--h": `${Math.round((spent > dailyLimit ? Math.max(0.1, spent / (overTop || spent)) : spent / (dailyLimit || 1)) * 100)}%` }} />}
                   <span className="cell-tip glass" style={S.cellTip}>
                     <span style={S.cellTipDate}>{d} {monthLabelFull}</span>
-                    <span style={S.cellTipRow}>
-                      <span style={{ color: "#3ddc97" }}>+ {fmt(incTotal)}</span>
-                      <span style={{ color: "#ff5d6c" }}>− {fmt(spent)}</span>
-                    </span>
+                    {has || incTotal > 0 ? (
+                      <span style={S.cellTipRow}>
+                        <span style={{ color: "#3ddc97" }}>+ {fmt(incTotal)}</span>
+                        <span style={{ color: "#ff5d6c" }}>− {fmt(spent)}</span>
+                      </span>
+                    ) : <span style={{ color: "#aab1b8", fontSize: 11 }}>Nothing logged</span>}
                     {has && items.some((it) => it.zero) && <span style={{ color: "#a5efcd", fontSize: 11 }}>No spend day</span>}
                   </span>
                   <span style={S.cellDay}>{d}</span>
@@ -36886,10 +36989,15 @@ export default function PnlCalendar() {
               <div style={S.panelHead}>
                 <span style={S.panelTitle}>{selected} {monthLabelFull}</span>
                 <span style={S.panelTotal}>
-                  {fmt(dayTotal(selected))} of {fmt(dailyLimit)} spent · PnL{" "}
-                  <strong style={{ color: dailyLimit - dayTotal(selected) >= 0 ? "#3ddc97" : "#ff5d6c" }}>
-                    {dailyLimit - dayTotal(selected) >= 0 ? "+" : ""}{fmt(dailyLimit - dayTotal(selected))}
-                  </strong>
+                  {/* a day with nothing logged is not counted in the month, so it claims no PnL of its own */}
+                  {(spending[selKey] || []).length === 0 ? <>Nothing spent · limit {fmt(dailyLimit)}</> : (
+                    <>
+                      {fmt(dayTotal(selected))} of {fmt(dailyLimit)} spent · PnL{" "}
+                      <strong style={{ color: dailyLimit - dayTotal(selected) >= 0 ? "#3ddc97" : "#ff5d6c" }}>
+                        {dailyLimit - dayTotal(selected) >= 0 ? "+" : ""}{fmt(dailyLimit - dayTotal(selected))}
+                      </strong>
+                    </>
+                  )}
                 </span>
                 <button className="x-btn" style={S.closeBtn} onClick={closePanel}>✕</button>
               </div>
@@ -37174,12 +37282,12 @@ export default function PnlCalendar() {
                   ? <span style={S.bdIconWin}><span className="msym" style={{ fontSize: 20, color: CAT_COLORS.left }}>savings</span></span>
                   : <CatTitleReel cat={catView} />}
                 {catView === "income" ? "Income Sources" : catView === "left" ? "Left Over" : catView === "bills" ? "Bills" : `${CATS[catView].label} Expenses`}
-                <span key={`vs-${catView}`} style={S.bdVs}>
+                {catBreakdown.vsPct !== null && <span key={`vs-${catView}`} style={S.bdVs}>
                   VS LAST MONTH{" "}
                   <span style={{ color: "#aab1b8" }}>
-                    {catBreakdown.vsPct === null ? "N/A" : `${catBreakdown.vsPct >= 0 ? "+" : "−"}${Math.abs(Math.round(catBreakdown.vsPct))}%`}
+                    {`${catBreakdown.vsPct >= 0 ? "+" : "−"}${Math.abs(Math.round(catBreakdown.vsPct))}%`}
                   </span>
-                </span>
+                </span>}
               </span>
               <button className="x-btn" style={S.closeBtn} onClick={closeCatView}>✕</button>
             </div>
@@ -37433,7 +37541,7 @@ const S = {
   bigPnlSub: { fontSize: 13, fontWeight: 500, color: "#9aa3ab", textShadow: "none" },
   pnlVs: { marginLeft: "auto", fontSize: 13, fontWeight: 500, color: "#9aa3ab", letterSpacing: 0, animation: "fadeRight .4s ease both" },
   bdVs: { marginLeft: 6, fontSize: 10.5, fontWeight: 600, color: "#8e969e", letterSpacing: "0.1em", alignSelf: "center", animation: "fadeRight .35s ease .1s both" },
-  wrKicker: { display: "inline-flex", alignItems: "center", gap: 7, fontSize: 11.5, fontWeight: 700, color: "#9aa3ab", textTransform: "uppercase", letterSpacing: "0.16em" },
+  wrKicker: { display: "inline-flex", alignItems: "center", gap: 10, fontSize: 11.5, fontWeight: 700, color: "#9aa3ab", textTransform: "uppercase", letterSpacing: "0.16em" },
   wrLabel: { display: "flex", alignItems: "center", gap: 6, fontSize: 10.5, fontWeight: 700, color: "#8a9299", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: 8 },
   wrHeroNum: { fontSize: 54, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.05, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", fontVariantNumeric: "tabular-nums" },
   wrHeroSub: { fontSize: 13, color: "#9aa3ab", marginTop: 8, lineHeight: 1.5 },

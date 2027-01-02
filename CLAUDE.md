@@ -53,7 +53,7 @@ A third, since 23 October 2026: **Health** (`HealthApp`; his words: "an app call
 - Before any large edit, make a backup copy of `App.jsx` so the change can be reverted.
 
 ## Unfinished work
-- [[notes/handoff]]: what is still open across sessions (brought up to date on 1 January 2027: 1.3.2 with the picture readers, Done on a full Home board, the Fewer buttons passes, the model size). Read it first.
+- [[notes/handoff]]: what is still open across sessions (brought up to date on 2 January 2027: 1.3.3 with the Claude chat, the picture readers, Done on a full Home board, the Fewer buttons passes, the model size). Read it first.
 
 ## Second brain (Obsidian)
 Since 24 October 2026 the project folder is his Obsidian vault: the notes below are the same files there, read and written by him and by Claude (in Claude Code and in Claudian, the plugin in Obsidian's side panel). [[HOME]] is the map.
