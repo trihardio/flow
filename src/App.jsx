@@ -8264,7 +8264,7 @@ const SettingsPop = ({ onClose, children, title, start }) => {
           </div>
         </SetGroup>
         <SetGroup title="Keyboard"><KbFold /></SetGroup>
-        {ASK_OK && <SetGroup title="Claude"><AskKey /></SetGroup>}
+        {ASK_OK && <SetGroup title="Chat"><AskLogins /></SetGroup>}
         <SetGroup title="App">
           {window.flowBackup && (() => {
             const [line, state, bad] = autoSaid();
@@ -24878,12 +24878,24 @@ const InsB = ({ children }) => <b style={{ color: "#e8eaec", fontWeight: 700 }}>
 
 /* ---------- the Claude helper (2 January 2027, his words: "like a chatbot on the bottom right, and it's small … I don't
    have to do those things manually myself. The AI would do that for me") ----------
-   What he writes or says goes to Claude (electron/ask.cjs decides what is sent: his words, the date, his currency; never
+   What he writes or says goes to Claude or ChatGPT, on his own plan (electron/ask.cjs decides what is sent: his words, the date, his currency; never
    what is saved), which answers with entries. askRead checks each one, askPutFin / askPutHealth file them, and the chat
    lists what was really filed, with Undo. It only ever adds: there is no way in here to change or delete an entry, and
    Undo takes back only what that message added. See [[notes/claude-helper]]. */
 const ASK_OK = typeof window !== "undefined" && !!window.flowAsk;
-const ASK_KEY_EV = "flow-ask-key";       // told when a key was saved or removed
+const ASK_WHO = [["claude", "Claude"], ["chatgpt", "ChatGPT"]], ASK_WHO_KEY = "flow-ask-who";       // the one picked: the app's and no account's, as the clock
+// who is signed in, looked at while `on` and again each time he comes back to the window (he may have signed in meanwhile)
+const useAskLogins = (on) => {
+  const [ins, setIns] = useState(null);
+  useEffect(() => {
+    if (!on) return undefined;
+    const look = () => window.flowAsk.ready().then(setIns, () => setIns((v) => v || {}));
+    look();
+    window.addEventListener("focus", look);
+    return () => window.removeEventListener("focus", look);
+  }, [on]);
+  return ins;
+};
 // kind: its symbol, what it is called, the longest name its place keeps
 const ASK_KINDS = {
   expense: ["payments", "Expense", 120], income: ["savings", "Income", 120], plan: ["schedule", "Planned expense", 120], savings_goal: ["flag", "Savings goal", 60],
@@ -25027,9 +25039,9 @@ const askTurns = (msgs) => {
   return out;
 };
 const ASK_ERR = {
-  nokey: "There is no API key yet. Add it in Settings.", key: "Anthropic didn't accept the API key. Check it in Settings.", locked: "The Mac wouldn't open the saved key. Try again, or save it again in Settings.",
-  credit: "The API account has no credit left. You add some at platform.claude.com.", offline: "No connection to Claude.",
-  busy: "Claude is busy right now. Try again in a moment.", again: "The answer couldn't be used. Try again, or say it another way.",
+  out: (n) => `${n} is signed out. Settings says how to sign in.`, limit: (n) => `Your ${n} plan has reached its limit for now. Try again later.`,
+  offline: (n) => `No connection to ${n}.`, busy: (n) => `${n} is taking too long right now. Try again in a moment.`,
+  again: () => "The answer couldn't be used. Try again, or say it another way.",
 };
 const askDay = (k) => { const d = hlDate(k); return `${DOW_FULL[(d.getDay() + 6) % 7]} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`; };
 const askWhere = (e) => {
@@ -25047,28 +25059,25 @@ const AskClaude = memo(function AskClaude({ api, isMYR, on, hidden }) {
   const [msgs, setMsgs] = useState([]);        // { id, me } | { id, raw, reply, done, bad, gone?, left?, stuck? } | { id, err }
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [ready, setReady] = useState(null);
+  const [pick, setPick] = useState(() => { try { return localStorage.getItem(ASK_WHO_KEY) || "claude"; } catch (e) { return "claude"; } });
+  const ins = useAskLogins(open), inn = ins ? ASK_WHO.filter(([w]) => ins[w] && ins[w].state === "in") : [];
+  const [who, name] = inn.find(([w]) => w === pick) || inn[0] || [null, "Chat"], ready = !!who;
   const list = useRef(null), box = useRef(null);
-  useEffect(() => {
-    const look = () => window.flowAsk.ready().then((v) => setReady(!!v), () => setReady(false));
-    look();
-    window.addEventListener(ASK_KEY_EV, look);
-    return () => window.removeEventListener(ASK_KEY_EV, look);
-  }, []);
+  const choose = (w) => { setPick(w); try { localStorage.setItem(ASK_WHO_KEY, w); } catch (e) { /* for this session only */ } };
   useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [msgs, busy, open]);
   useEffect(() => { if (open && ready && box.current) box.current.focus({ preventScroll: true }); }, [open, ready]);
   if (hidden) return null;
   const shut = () => { if (out) return; setOut(true); setTimeout(() => { setOpen(false); setOut(false); }, 170); };
   const send = async () => {
     const said = text.trim(), today = hlKey(new Date());
-    if (!said || busy) return;
+    if (!said || busy || !who) return;
     const me = { id: uid(), me: said }, chat = [...msgs.filter((m) => !m.err), me];
     setText(""); setBusy(true); setMsgs(chat);
     let r = null;
-    try { r = await window.flowAsk.send(askTurns(chat), today, isMYR ? "MYR" : "IDR"); } catch (e) { r = { error: "again" }; }
+    try { r = await window.flowAsk.send(who, askTurns(chat), today, isMYR ? "MYR" : "IDR"); } catch (e) { r = { error: "again" }; }
     const got = r && r.text ? askRead(r.text, today) : null;
     if (!got) {       // nothing was added: what he wrote goes back into the box
-      setMsgs((ms) => [...ms.filter((m) => m.id !== me.id), { id: uid(), err: ASK_ERR[r && r.error] || ASK_ERR.again }]);
+      setMsgs((ms) => [...ms.filter((m) => m.id !== me.id), { id: uid(), err: (ASK_ERR[r && r.error] || ASK_ERR.again)(name) }]);
       setText((t) => t || said);
     } else {
       const f = await api.current.file(got.add, today);
@@ -25087,16 +25096,16 @@ const AskClaude = memo(function AskClaude({ api, isMYR, on, hidden }) {
   };
   return (
     <>
-      <button className={`calc-fab glass ask-fab on-${on}${open ? " off" : ""}`} title="Claude: say it, and it is logged" aria-label="Claude" tabIndex={open ? -1 : 0} onClick={() => setOpen(true)}>
+      <button className={`calc-fab glass ask-fab on-${on}${open ? " off" : ""}`} title="Chat: say it, and it is logged" aria-label="Chat" tabIndex={open ? -1 : 0} onClick={() => setOpen(true)}>
         <span className="msym">chat</span>
       </button>
       {open && (
-        <div className={`ask glass lg-float${out ? " out" : ""}`} role="dialog" aria-label="Claude" onKeyDown={onKey} onWheel={(e) => e.stopPropagation()}>
-          <div className="ask-h"><b>Claude</b><button className="x-btn" style={S.closeBtn} aria-label="Close" onClick={shut}>✕</button></div>
+        <div className={`ask glass lg-float${out ? " out" : ""}`} role="dialog" aria-label="Chat" onKeyDown={onKey} onWheel={(e) => e.stopPropagation()}>
+          <div className="ask-h">{inn.length > 1 ? <SlideSeg value={who} onPick={choose} options={ASK_WHO} /> : <b>{name}</b>}<button className="x-btn" style={S.closeBtn} aria-label="Close" onClick={shut}>✕</button></div>
           <div className="ask-l" ref={list} aria-live="polite">
-            {ready === false ? (
+            {!ins ? <p className="ask-none">Looking for your sign-in…</p> : !ready ? (
               <div className="ask-none">
-                <p>Claude needs an Anthropic API key before it can log things for you. Nothing is sent until there is one.</p>
+                <p>This works with your own Claude or ChatGPT plan. Sign in to one of them on this computer, then come back here.</p>
                 <button className="bk-btn" onClick={() => { if (askHub.go) askHub.go("settings"); }}>Open Settings</button>
               </div>
             ) : msgs.length === 0 && !busy && <p className="ask-none">Say what to add: an expense, a plan with its cost, a to-do, a goal, a quote. Several at once is fine.</p>}
@@ -25122,7 +25131,7 @@ const AskClaude = memo(function AskClaude({ api, isMYR, on, hidden }) {
                   {!m.reply && !m.done.length && !m.bad.length && <div className="ask-t">There was nothing in that to add.</div>}
                 </div>
               )))}
-            {busy && <div className="ask-dots" role="status" aria-label="Claude is reading"><i /><i /><i /></div>}
+            {busy && <div className="ask-dots" role="status" aria-label={`${name} is reading`}><i /><i /><i /></div>}
           </div>
           {ready && (
             <div className="ask-f">
@@ -25139,31 +25148,17 @@ const AskClaude = memo(function AskClaude({ api, isMYR, on, hidden }) {
     </>
   );
 });
-// Settings: the key. It goes to the shell, which keeps it encrypted, and is never shown again
-const AskKey = () => {
-  const [ready, setReady] = useState(null);
-  const [key, setKey] = useState("");
-  const [bad, setBad] = useState("");
-  useEffect(() => { window.flowAsk.ready().then((v) => setReady(!!v), () => setReady(false)); }, []);
-  const told = (v) => { setReady(v); setKey(""); setBad(""); window.dispatchEvent(new Event(ASK_KEY_EV)); };
-  const save = async (e) => {
-    e.preventDefault();
-    if (!key.trim()) return;
-    let r = null;
-    try { r = await window.flowAsk.keep(key); } catch (err) { /* said below */ }
-    if (r && r.ok) told(true);
-    else setBad(r && r.error === "shape" ? "That is not an API key: it starts with sk-ant-" : "This computer wouldn't keep the key. Try again");
-  };
-  return (
-    <div className="set-row">
-      <span className="set-k"><b>API key</b>{bad ? <small className="kb-bad">{bad}</small> : <SetSay>{ready ? "Saved, encrypted on this computer. Each message costs a little" : "From platform.claude.com. Each message costs a little"}</SetSay>}</span>
-      {ready ? <button className="bk-btn" onClick={() => window.flowAsk.forget().then(() => told(false), () => setBad("It couldn't be removed. Try again"))}>Remove</button>
-        : <form className="ask-key" onSubmit={save}>
-            <input className="pc-in" type="password" autoComplete="off" spellCheck={false} aria-label="Anthropic API key" placeholder="sk-ant-…" value={key} onChange={(e) => { setKey(e.target.value); setBad(""); }} />
-            <button className="bk-btn" type="submit">Save</button>
-          </form>}
-    </div>
-  );
+// Settings: who is signed in, and what to do about the one that isn't. The signing in itself happens in their own programs
+const ASK_SAY = {
+  claude: { in: (p) => `Signed in with your ${p ? `${p[0].toUpperCase()}${p.slice(1)} ` : ""}plan`, out: () => "Signed out. In Terminal, run: claude auth login", none: () => "Needs Claude Code on this computer, signed in to your plan" },
+  chatgpt: { in: () => "Signed in with your ChatGPT plan", out: () => "Signed out. Sign in to Codex in the ChatGPT app", none: () => "Needs the ChatGPT app on this computer, signed in to your plan" },
+};
+const AskLogins = () => {
+  const ins = useAskLogins(true);
+  return ASK_WHO.map(([w, name]) => {
+    const v = ins && ins[w];
+    return <div className="set-row" key={w}><span className="set-k"><b>{name}</b><SetSay>{!ins ? "Looking…" : v ? ASK_SAY[w][v.state](v.plan) : "Couldn't be checked"}</SetSay></span></div>;
+  });
 };
 
 export default function PnlCalendar() {
@@ -32127,8 +32122,6 @@ export default function PnlCalendar() {
         .ask-b .msym { font-size: 19px; }
         .ask-b.go { color: #14171a; background: #e8eaec; }
         .ask-b.go:disabled { opacity: 0.35; cursor: default; }
-        .ask-key { display: flex; align-items: center; gap: 8px; }
-        .ask-key .pc-in { width: 190px; padding: 7px 10px; font-size: 12.5px; }
         /* the right-click menu (CtxMenu) and the command bar (CmdBar, ⌘P): fewer buttons, the actions kept (4 November 2026) */
         .ctx { position: fixed; z-index: 120; min-width: 200px; max-width: 300px; padding: 5px; border-radius: 14px; display: flex; flex-direction: column;
                animation: ctxIn .16s var(--ease) backwards; }

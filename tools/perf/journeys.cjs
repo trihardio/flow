@@ -6717,10 +6717,11 @@ const scenes = async (c) => {
   await c.js(`(() => { const b = [...document.querySelectorAll('button[aria-label="Settings"]')].pop(); if (b) b.click(); })()`); await c.sleep(900); await c.press(".th-sw"); await c.sleep(900); await c.key("Escape"); await c.sleep(900); await top(); await c.sleep(600); await c.shot("light-adv");
   c.log("ERRORS", await c.js(`(window.__perf && window.__perf.errors || []).join(' | ') || 'no page errors'`));
 };
-// the Claude helper, `ask` (finance) and `asksides` (Health, crypto) (--fresh --shots --ask --profile=<its own>, and --light; 2 January 2027): no key, the key in Settings, the weekend, a goal and
-// a quote, Undo, no connection; then on the yearly panel, in Health and on crypto. What was saved is in the log after each
+// the Claude helper, `ask` (finance) and `asksides` (Health, crypto) (--fresh --shots --ask --profile=<its own>, and --light; 2 January 2027): nobody signed in, then both (Settings), the weekend, a goal and
+// a quote on ChatGPT, Undo, no connection; then on the yearly panel, in Health and on crypto. What was saved is in the log after each
 const askWith = (part) => async (c) => {
   const corner = { x: 1000, y: 300, width: 440, height: 600 };
+  const signedIn = `window.__askIn = { claude: { state: "in", plan: "max" }, chatgpt: { state: "in" } }; window.dispatchEvent(new Event("focus")); 0`;
   const day = await c.js(`(() => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })()`);
   const put = (sel, v) => c.js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); const P = el.tagName === "TEXTAREA" ? HTMLTextAreaElement : HTMLInputElement; Object.getOwnPropertyDescriptor(P.prototype, "value").set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
   const saved = (tag) => c.js(`(() => { const f = JSON.parse(localStorage.getItem("pnl-calendar-idr") || "{}"), h = JSON.parse(localStorage.getItem("flow-health") || "{}"); return JSON.stringify({ spending: f.spending, incomes: f.incomes, plans: f.plans, goals: f.goals, todos: (h.todos || []).map((t) => t.text + " " + t.from), quotes: h.quotes, projects: (h.projects || []).map((p) => [p.name, p.goals.map((g) => g.text)]), classes: (h.classes || []).map((x) => x.name + " " + x.once) }); })()`).then((v) => c.log("SAVED", tag, v));
@@ -6735,12 +6736,13 @@ const askWith = (part) => async (c) => {
   if (part === "finance") {
     await c.press(".wallet-unit.active"); await c.sleep(1400); await c.press(".wallet-unit.active .slot-card", 0, 0.5, 0.08); await c.sleep(1400); await c.press(".big-card"); await c.sleep(6500);
     await c.shot("home");
-    await c.press(".ask-fab"); await c.sleep(600); await c.shot("nokey", corner);
-    await c.press(".ask .bk-btn"); await c.sleep(900); await c.js(`document.querySelector(".ask-key").scrollIntoView({ block: "center", behavior: "instant" })`); await c.sleep(300); await c.shot("settings");
-    await put(".ask-key input", "hello"); await c.press(".ask-key .bk-btn"); await c.sleep(500); await c.shot("settings-bad");
-    await put(".ask-key input", "sk-ant-made-up"); await c.press(".ask-key .bk-btn"); await c.sleep(700); await c.shot("settings-kept");
+    await c.press(".ask-fab"); await c.sleep(600); await c.shot("nobody", corner);
+    const chatRow = `[...document.querySelectorAll(".set-k b")].find((b) => b.textContent === "ChatGPT")`;
+    await c.press(".ask .bk-btn"); await c.sleep(900); await c.js(`${chatRow}.scrollIntoView({ block: "center", behavior: "instant" })`); await c.sleep(300); await c.shot("settings");
+    await c.js(signedIn); await c.sleep(500); await c.shot("settings-in");
     c.key("Escape"); await c.sleep(700); await c.shot("ready", corner);
     await say("on Sunday I want to do go-karting, it costs 200k", { reply: "", entries: [{ kind: "plan", name: "Go-karting", date: day, amount: 200000, currency: "IDR" }, { kind: "todo", name: "Go-karting", date: day, repeat: "once" }] }, "weekend");
+    await c.press(".ask-h .wr-seg button", 1); await c.sleep(500); await c.shot("chatgpt", corner);
     await say("save 20 million for Japan, and keep this quote: Hunger is hard, Cristiano Ronaldo. Also lunch", { reply: "How much was lunch?", entries: [{ kind: "savings_goal", name: "Japan", amount: 20000000, currency: "IDR" }, { kind: "quote", name: "Hunger is hard", by: "Cristiano Ronaldo" }, { kind: "project_goal", name: "Run 5 km", project: "Marathon", count: 20 }] }, "goalquote");
     await c.press(".ask-undo", 1); await c.sleep(700); await c.shot("undone", corner); await saved("undo 2");
     await c.press(".ask-undo", 0); await c.sleep(700); await saved("undo 1");
@@ -6750,7 +6752,7 @@ const askWith = (part) => async (c) => {
     await c.press(".dash-tools .dg-btn", 0); await c.sleep(2600); await c.shot("year");
   } else {
     await c.press(".ring-unit"); await c.sleep(1400); await c.press(".ring-unit"); await c.sleep(4000);
-    await c.js(`window.flowAsk.keep("sk-ant-made-up").then(() => window.dispatchEvent(new Event("flow-ask-key")))`);
+    await c.js(signedIn);
     await c.press(".ask-fab"); await c.sleep(600);
     await say("call mum every day, and a project called Marathon with 20 runs", { reply: "", entries: [{ kind: "todo", name: "Call mum", date: day, repeat: "daily" }, { kind: "project", name: "Marathon", by: "" }, { kind: "project_goal", name: "Run 5 km", project: "marathon", count: 20 }, { kind: "event", name: "Dinner", date: day, from: "19:00", to: "21:00", place: "" }] }, "health");
     await c.shot("health-all"); await c.press(".ask-undo", 0); await c.sleep(700); await saved("health undo"); await c.press(".ask .x-btn"); await c.sleep(500);

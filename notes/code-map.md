@@ -3,7 +3,7 @@
 Back to [[HOME]] · Made by `tools/vault/codemap.mjs`, run by `npm run check`: **don't edit by hand**. The numbers are lines of `src/App.jsx` (or `electron/main.cjs`) at the last check: read the file at that line instead of searching it. A file edited since the last check may have moved by a few lines.
 
 ## Key tables and helpers
-`store` 379 · `rawStore` 333 · `flowEl` 281 · `ld` 127 · `toLight` 164 · `lightCss` 310 · `LIGHT_EXTRA` 1322 · `PAGE_BG` 1287 · `TILE` 1781 · `LG_LENS` 149 · `GLASS_KEY` 134 · `glassK` 137 · `THEME_KEY` 113 · `migrateSpending` 1634 · `migrateIncomes` 1688 · `MAX_AMOUNT` 1613 · `fmt` 25372 · `fmtLive` 25393 · `liveText` 1250 · `curBody` 7398 · `curLive` 7406 · `sanitizeAmount` 2729 · `grp` 7799 · `SHOT_KEYS` 7185 · `CARD_TINT` 9648 · `DG_W` 10756 · `DG_SIZE` 10747 · `DGH` 11244 · `dgPlan` 11251 · `dgRoom` 11246 · `dgRows` 11263 · `projectMonth` 6814 · `useCmds` 1545 · `openCtx` 1491 · `warmWhenIdle` 610 · `warmFonts` 1211 · `YEARS` 16432 · `hlReadTimetable` 21978 · `hlAsgReadMany` 20831 · `CROC_LOGO` 2077
+`store` 379 · `rawStore` 333 · `flowEl` 281 · `ld` 127 · `toLight` 164 · `lightCss` 310 · `LIGHT_EXTRA` 1322 · `PAGE_BG` 1287 · `TILE` 1781 · `LG_LENS` 149 · `GLASS_KEY` 134 · `glassK` 137 · `THEME_KEY` 113 · `migrateSpending` 1634 · `migrateIncomes` 1688 · `MAX_AMOUNT` 1613 · `fmt` 25367 · `fmtLive` 25388 · `liveText` 1250 · `curBody` 7398 · `curLive` 7406 · `sanitizeAmount` 2729 · `grp` 7799 · `SHOT_KEYS` 7185 · `CARD_TINT` 9648 · `DG_W` 10756 · `DG_SIZE` 10747 · `DGH` 11244 · `dgPlan` 11251 · `dgRoom` 11246 · `dgRows` 11263 · `projectMonth` 6814 · `useCmds` 1545 · `openCtx` 1491 · `warmWhenIdle` 610 · `warmFonts` 1211 · `YEARS` 16432 · `hlReadTimetable` 21978 · `hlAsgReadMany` 20831 · `CROC_LOGO` 2077
 
 ## Shared pieces (every side)
 Notes: [[notes/style]]
@@ -48,7 +48,7 @@ Notes: [[notes/split-bill]]
 ## Year and month panels, wrapped
 Notes: [[notes/year-month-panels]]
 
-`PxCount` 3273 · `PxFig` 3274 · `WrHeroNum` 3303 · `WrList` 5662 · `CatTitleReel` 6652 · `CatReel` 7108 · `Reveal` 9630 · `FoldCard` 9651 · `PnlCalendar` 25169
+`PxCount` 3273 · `PxFig` 3274 · `WrHeroNum` 3303 · `WrList` 5662 · `CatTitleReel` 6652 · `CatReel` 7108 · `Reveal` 9630 · `FoldCard` 9651 · `PnlCalendar` 25164
 
 ## Trading
 Notes: [[notes/trading]]
@@ -103,12 +103,12 @@ Notes: [[notes/health]]
 ## Claude helper
 Notes: [[notes/claude-helper]]
 
-`AskClaude` 25044 · `AskKey` 25143
+`AskClaude` 25056 · `AskLogins` 25156
 
 ## The Mac shell (electron/main.cjs)
 Notes: [[notes/shell]]
 
-`freeName` 62 · `exportSide` 68 · `keepBackup` 82 · `backupInfo` 96 · `exportDirs` 105 · `exportAge` 106 · `exportOlds` 113 · `exportClean` 127 · `fileFind` 160 · `noteOpen` 188 · `noteReveal` 215 · `noteFile` 239 · `noteApps` 246 · `noteOpenWith` 270 · `dueNotify` 282 · `dueAI` 303 · `phoneRead` 315 · `run` 336 · `ocrSkewOf` 404 · `ocrSkewLong` 427 · `ocrSkew` 433 · `ocrStraight` 439 · `ocrBmp` 453 · `ocrRead` 473 · `hasData` 497 · `gfxHome` 522 · `gfxHasCache` 531 · `gfxCold` 532 · `gfxPrimed` 539 · `packAiCache` 572 · `loadAiCache` 573 · `saveAiCache` 588 · `startAi` 595 · `aiPick` 613 · `warmAi` 642 · `askJson` 673 · `fetchRates` 674 · `askFile` 692 · `askReady` 693 · `askKeep` 694 · `askForget` 702 · `askSend` 703 · `askDictate` 716 · `tvScan` 729 · `tvPick` 734 · `priceText` 765 · `readQuote` 773 · `fetchFxTable` 808 · `fetchFxLive` 822 · `fetchQuote` 861 · `createWindow` 870
+`freeName` 62 · `exportSide` 68 · `keepBackup` 82 · `backupInfo` 96 · `exportDirs` 105 · `exportAge` 106 · `exportOlds` 113 · `exportClean` 127 · `fileFind` 160 · `noteOpen` 188 · `noteReveal` 215 · `noteFile` 239 · `noteApps` 246 · `noteOpenWith` 270 · `dueNotify` 282 · `dueAI` 303 · `phoneRead` 315 · `run` 336 · `ocrSkewOf` 404 · `ocrSkewLong` 427 · `ocrSkew` 433 · `ocrStraight` 439 · `ocrBmp` 453 · `ocrRead` 473 · `hasData` 497 · `gfxHome` 522 · `gfxHasCache` 531 · `gfxCold` 532 · `gfxPrimed` 539 · `packAiCache` 572 · `loadAiCache` 573 · `saveAiCache` 588 · `startAi` 595 · `aiPick` 613 · `warmAi` 642 · `askJson` 673 · `fetchRates` 674 · `askDictate` 691 · `tvScan` 704 · `tvPick` 709 · `priceText` 740 · `readQuote` 748 · `fetchFxTable` 783 · `fetchFxLive` 797 · `fetchQuote` 836 · `createWindow` 845
 
 ## Sections of App.jsx, in order
 Its own banners. The stylesheet is one template near the end: liquid glass, Home and the rest of the look are there.
@@ -176,43 +176,43 @@ Its own banners. The stylesheet is one template near the end: liquid glass, Home
 - 23975 everything a card can change, as one ref: the cards are memo'd and redraw only when what they show changes
 - 24394 what the page shows
 - 24480 backup
-- 25559 backup: export / import the whole dataset
-- 25660 test data (for trying the app out)
-- 26066 recap ("wrapped") for a month or a year
-- 26236 year stack: one scroll step per year
-- 26827 categories
-- 26957 chart pop-up: its own month / year
-- 27009 ghost .000 helper
-- 27060 weekly expense chart
-- 27342 money flow (sankey)
-- 27355 insights
-- 27810 money efficiency score
-- 28044 how the score is worked out (the number in the ring, pressed)
-- 28159 month-end projection (money flow, between the efficiency score and the insights)
-- 28358 test-data settings pop-up
-- 28359 recap modal
-- 28671 insights drop-down (inside money flow)
-- 28733 goals
-- 28881 dot add/remove animation
-- 28905 CHART
-- 29174 launch card (3D tilt + cursor light)
-- 29319 open app panel: FLOW splash at app start, and again whenever the footer logo is pressed
-- 29869 liquid glass surfaces
-- 29954 trading panel (work in progress)
-- 30376 greeting (card -> year)
-- 30399 year opening animation
-- 30538 year stack
-- 30569 launch screen
-- 30651 stage: wallet (phase 1) -> card (phase 2)
-- 30844 Arena lambskin holder
-- 30919 python holder
-- 30963 card faces
-- 31100 selections panel: the trading coin
-- 31275 trading selection: the IDX globe (Indonesian stocks)
-- 31318 metal cards
-- 31386 leather card holder
-- 32435 open app panel
-- 32492 warm-up (see the top of the file): filed screens drawn for a few frames, all but invisibly
-- 33778 LIQUID GLASS (12 October 2026)
-- 33914 HOME: the trading dashboard (20 October 2026)
-- 35094 projects and quotes (31 December 2026): the moving pictures, what stands on them, the Projects card
+- 25554 backup: export / import the whole dataset
+- 25655 test data (for trying the app out)
+- 26061 recap ("wrapped") for a month or a year
+- 26231 year stack: one scroll step per year
+- 26822 categories
+- 26952 chart pop-up: its own month / year
+- 27004 ghost .000 helper
+- 27055 weekly expense chart
+- 27337 money flow (sankey)
+- 27350 insights
+- 27805 money efficiency score
+- 28039 how the score is worked out (the number in the ring, pressed)
+- 28154 month-end projection (money flow, between the efficiency score and the insights)
+- 28353 test-data settings pop-up
+- 28354 recap modal
+- 28666 insights drop-down (inside money flow)
+- 28728 goals
+- 28876 dot add/remove animation
+- 28900 CHART
+- 29169 launch card (3D tilt + cursor light)
+- 29314 open app panel: FLOW splash at app start, and again whenever the footer logo is pressed
+- 29864 liquid glass surfaces
+- 29949 trading panel (work in progress)
+- 30371 greeting (card -> year)
+- 30394 year opening animation
+- 30533 year stack
+- 30564 launch screen
+- 30646 stage: wallet (phase 1) -> card (phase 2)
+- 30839 Arena lambskin holder
+- 30914 python holder
+- 30958 card faces
+- 31095 selections panel: the trading coin
+- 31270 trading selection: the IDX globe (Indonesian stocks)
+- 31313 metal cards
+- 31381 leather card holder
+- 32428 open app panel
+- 32485 warm-up (see the top of the file): filed screens drawn for a few frames, all but invisibly
+- 33771 LIQUID GLASS (12 October 2026)
+- 33907 HOME: the trading dashboard (20 October 2026)
+- 35087 projects and quotes (31 December 2026): the moving pictures, what stands on them, the Projects card

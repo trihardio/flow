@@ -40,13 +40,12 @@ contextBridge.exposeInMainWorld("flowFX", {
   live: (codes) => ipcRenderer.invoke("fx:live", codes),
 });
 
-// The Claude helper (see "the Claude helper" in main.cjs). The key goes in and never comes back out.
+// The chat helper (see ask.cjs)
 contextBridge.exposeInMainWorld("flowAsk", {
-  ready: () => ipcRenderer.invoke("ask:ready"),             // is a key kept
-  keep: (key) => ipcRenderer.invoke("ask:keep", key),       // { ok } or { error: "shape" | "locked" }
-  forget: () => ipcRenderer.invoke("ask:forget"),
-  // list: the chat, [{ role: "user" | "assistant", text }]. Resolves to { text } (JSON) or { error }
-  send: (list, today, cur) => ipcRenderer.invoke("ask:send", list, today, cur),
+  // { claude, chatgpt }, each { state: "in" | "out" | "none", plan? }
+  ready: () => ipcRenderer.invoke("ask:ready"),
+  // who: "claude" | "chatgpt"; list: the chat, [{ role: "user" | "assistant", text }]. Resolves to { text } (JSON) or { error }
+  send: (who, list, today, cur) => ipcRenderer.invoke("ask:send", who, list, today, cur),
   // the Mac's Dictation in the box with the cursor; null where there is none
   dictate: process.platform === "darwin" ? () => ipcRenderer.send("ask:dictate") : null,
 });

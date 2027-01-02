@@ -3,21 +3,24 @@
 Back to [[HOME]] · [[notes/inbox]] · Checked against the code and git on 9 November 2026: what was done since is gone from here (the 23 October stash work merged, the timetable reader, the monthly spending rule, Electron's language packs cut). Read this first next session; take each item off when it is done, and put a new one in when a session stops half way.
 
 ## Release
+- 1.3.4 (2 January 2027): finance's motion and the empty months, both download links tried. See [[notes/installer]].
 - 1.3.3 (2 January 2027): the Claude chat. See [[notes/claude-helper]].
 - 1.3.2 (1 January 2027): the expenses reader on his real screenshots, Health's lag fix. 1.3.1 the same day: the picture readers, a quote a day, linked goals. See [[notes/installer]].
 
-## Finance's motion and empty states (2 January 2027): built, not released
-- **State**: finished in the source, not in his installed app. [[notes/dashboard]] "What is in a widget comes in", [[notes/year-month-panels]] (the last two items), [[notes/style]] (the last item). To go back: "load before_finance_motion".
+## Finance's motion and empty states (2 January 2027): released in 1.3.4
+- **State**: finished, on GitHub and in his installed app (1.3.4). [[notes/dashboard]] "What is in a widget comes in", [[notes/year-month-panels]] (the last two items), [[notes/style]] (the last item). To go back: "load before_finance_motion".
 - **Waiting for him**: how it feels on his 120Hz screen; whether the wallets get fixed years (below).
+- **Not checked**: the released build opened on his Mac, the Windows installer run, the symbols' hover moves by eye, the score pop-up opening, MYR, Reduce motion, the IDX and forex Homes (the same widgets as crypto's).
+- **Two journeys to mend before they are trusted again**: `finmotion --part=pops`' "score" step presses the score's information symbol, so no pop-up opens; `motion`'s crypto steps come back MISSING, as the way to the coin changed when the rings joined the selections panel.
 
 ## A wallet for each year (his idea, for later)
 - His words, 2 January 2027: "the golden one was for 2026, and then the next one 2027, and then the next one is 2028. And then as the years goes by, it makes new wallets with new designs … I don't think it's a problem for now."
 - **Today the code counts from the current year** (`WALLETS`: `year: 0, 1, 2`), so since 1 January 2027 the first wallet stands for 2027, the second for 2028, the third for 2029, and 2026 has none. To hold each to its own year, `year` becomes the real year less the current one. Left alone: he said later.
 
-## The Claude helper (2 January 2027): out in 1.3.3
-- **State**: finished but for a real answer: [[notes/claude-helper]]. To go back: "load before_ask_claude" and take the `tools/ask/test.mjs` line out of `tools/check.sh` (the page no longer has what it tests). **Leave `electron/ask.cjs` where it is**: `main.cjs` loads it, and the app would not start without it.
-- **Waiting for him**: an API key in Settings › Claude, and which model (Opus 5.6 now, or Haiku 5.5 at about a fortieth of the cost: `ASK_MODEL`).
-- **Not checked**: a real answer from Claude, the microphone button, the real Keychain, the cost per message, Windows, lag on his screen. Once there is a key, send the weekend sentence first; if the chat says "The answer couldn't be used", look at the request in `electron/ask.cjs` before anything else. The full list: [[notes/claude-helper]] "Checked".
+## The chat helper on his own plans (2 January 2027): not released
+- **State**: finished and checked with both real logins: [[notes/claude-helper]]. 1.3.3 and 1.3.4 have the older one, which wants an API key. Not committed. To go back: the first lines of that note.
+- **Waiting for him**: "release to github", which also updates his installed app. **Leave `electron/ask.cjs` where it is**: `main.cjs` loads it, and the app would not start without it.
+- **Not checked**: see that note's "Not checked" (a reached plan limit, the microphone button, Windows).
 
 ## Picture readers (1 January 2027): out in 1.3.1 and 1.3.2
 - **State**: finished ([[notes/health]] "The picture readers, all of them"). To go back: "load before_better_reader".

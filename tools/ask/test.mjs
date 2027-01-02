@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { pick } from "../ocr/pick.mjs";
 
-const { askBody, askAnswer, askKeyOk } = createRequire(import.meta.url)("../../electron/ask.cjs");
+const { askPrompt, askEnv, claudeAnswer, gptAnswer } = createRequire(import.meta.url)("../../electron/ask.cjs");
 const { askRead, askPutFin, askTakeFin, askPutHealth, askTakeHealth, askTurns, cleanHealth } = await pick(["askRead", "askPutFin", "askTakeFin", "askPutHealth", "askTakeHealth", "askTurns", "cleanHealth"]);
 
 const today = "2027-01-02", sunday = "2027-01-03";
@@ -64,16 +64,28 @@ const health = () => cleanHealth({ projects: [{ id: "k", name: "Kimchi", goals: 
 // what is sent: his words, the date, the currency; never what stood in the way on his side
 {
   const list = askTurns([{ me: "one" }, { raw: "{}", bad: [{ say: "You have Kimchi", tell: "X: could not be added" }], gone: true }, { me: "two" }]);
-  const sent = JSON.stringify(askBody(list, today, "MYR"));
+  const sent = JSON.stringify(askPrompt(list, today, "MYR"));
   assert.match(sent, /Saturday 2027-01-02/); assert.match(sent, /currency is MYR/); assert.match(sent, /took those entries back/);
   assert.doesNotMatch(sent, /You have Kimchi/);
-  assert.equal(askBody([{ role: "assistant", text: "x" }], today, "IDR"), null);
+  assert.equal(askPrompt([{ role: "assistant", text: "x" }], today, "IDR"), null);
 }
-// the answers that are not an answer
+// one message goes as it is; a longer chat as one text, the new message last
+assert.equal(askPrompt([{ role: "user", text: "tea 5k" }], today, "IDR").text, "tea 5k");
+assert.match(askPrompt([{ role: "user", text: "a" }, { role: "assistant", text: "b" }, { role: "user", text: "c" }], today, "IDR").text, /User: a\n\nYou: b\n\nThe user's new message:\n\nc$/);
+// a key lying about is never used in place of the plan
 {
-  const ok = { stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: "{}" }] };
-  assert.deepEqual(askAnswer(200, ok), { text: "{}" });
-  assert.deepEqual([askAnswer(401, {}), askAnswer(400, { error: { message: "Your credit balance is too low" } }), askAnswer(529, null), askAnswer(200, { ...ok, stop_reason: "max_tokens" })].map((r) => r.error), ["key", "credit", "busy", "again"]);
-  assert.ok(askKeyOk(" sk-ant-api03-" + "a".repeat(40)) && !askKeyOk("sk-ant-admin01-" + "a".repeat(40)) && !askKeyOk("hello"));
+  const env = askEnv({ HOME: "/h", Path: "x", ANTHROPIC_API_KEY: "k", OPENAI_API_KEY: "k", CODEX_API_KEY: "k", CLAUDE_CODE_USE_BEDROCK: "1", CODEX_HOME: "/c" });
+  assert.equal(env.HOME, "/h"); assert.equal(env.CODEX_HOME, "/c");
+  assert.deepEqual(Object.keys(env).filter((k) => /KEY|BEDROCK|^Path$/.test(k)), []);
+}
+// what the two programs print (their own words, 2 January 2027), answers and not
+{
+  const cl = (o) => claudeAnswer(JSON.stringify({ is_error: false, api_error_status: null, ...o }));
+  assert.deepEqual(cl({ structured_output: { reply: "", entries: [] } }), { text: '{"reply":"","entries":[]}' });
+  assert.deepEqual([cl({ is_error: true, result: "Not logged in · Please run /login" }), cl({ is_error: true, result: "You've hit your session limit" }), cl({ is_error: true, api_error_status: 529, result: "" }),
+    cl({ is_error: true, result: "API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)" }), cl({ result: "no shape" }), claudeAnswer("")].map((r) => r.error), ["out", "limit", "busy", "offline", "again", "again"]);
+  const gp = (...ev) => gptAnswer(ev.map((e) => JSON.stringify(e)).join("\n") + "\n"), item = { type: "item.completed", item: { type: "agent_message", text: "{}" } };
+  assert.deepEqual(gp({ type: "turn.started" }, item, { type: "turn.completed" }), { text: "{}" });
+  assert.deepEqual([gp(item), gp({ type: "error", message: "Reconnecting... waiting for network (Connection failed: error sending request)" }), gp({ type: "turn.failed", error: { message: "You've hit your usage limit." } }), gptAnswer("")].map((r) => r.error), ["again", "offline", "limit", "again"]);
 }
 console.log("ok: the Claude helper");

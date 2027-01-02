@@ -28,12 +28,12 @@ if (process.argv.includes("--flow-files")) {
     openWith: (to, app) => { window.__opened.push(["with", to, app]); return Promise.resolve({ ok: true }); } });
 }
 // --ask (2 January 2027): the Claude helper's bridge, answered by what a journey put in window.__ask (the answer, or { error });
-// nothing is sent. What the page would have sent is in window.__asked; the key is only a yes or no
+// nothing is sent. What the page would have sent is in window.__asked; who is signed in is window.__askIn (nobody at first)
 if (process.argv.includes("--flow-ask")) {
-  let kept = false;
   window.__asked = [];
-  window.flowAsk = { ready: () => Promise.resolve(kept), keep: (k) => Promise.resolve(/^sk-ant-/.test(k) ? ((kept = true), { ok: true }) : { error: "shape" }), forget: () => { kept = false; return Promise.resolve(true); },
-    send: (list, today, cur) => { window.__asked.push({ list, today, cur }); return new Promise((r) => setTimeout(() => r(window.__ask.error ? window.__ask : { text: JSON.stringify(window.__ask) }), 500)); }, dictate: () => { window.__asked.push("dictate"); } };
+  window.__askIn = { claude: { state: "out" }, chatgpt: { state: "none" } };
+  window.flowAsk = { ready: () => Promise.resolve(window.__askIn),
+    send: (who, list, today, cur) => { window.__asked.push({ who, list, today, cur }); return new Promise((r) => setTimeout(() => r(window.__ask.error ? window.__ask : { text: JSON.stringify(window.__ask) }), 500)); }, dictate: () => { window.__asked.push("dictate"); } };
 }
 const P = (window.__perf = { frames: [], marks: [], warmed: [] });
 // layout shifts (23 October 2026, the jumps hunt): every time something on the page moved because something else

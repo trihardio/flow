@@ -1,10 +1,13 @@
-/* The Claude helper's request (2 January 2027, asked for by Rassam: "quickly add a Claude connection to the app"). Used by
-   main.cjs; no Electron in here, so tools/ask/test.mjs can read it.
-   What leaves the Mac is decided in this file and nowhere else: what he typed in this chat, Claude's own answers to it,
-   today's date, his currency, and the instructions below. None of his saved entries, no names of goals or projects, no
-   account name. A project he names is looked up by the page, on the Mac. */
-const ASK_URL = "https://api.anthropic.com/v1/messages";
-const ASK_MODEL = "claude-opus-5-6";
+/* The chat helper's two connections (2 January 2027; on his own plans since the same day: "I want you to not API key, but
+   it detects your Claude login … also link ChatGPT"). Used by main.cjs; no Electron in here, so tools/ask/test.mjs can read it.
+   A message goes through the company's own program, installed and signed in by him: Claude Code (`claude -p`) or Codex, which
+   comes inside the ChatGPT app (`codex exec`). Flow never opens, copies or asks for a login, and keeps no key.
+   What Flow hands over is decided in this file and nowhere else: what he typed in this chat, the answers to it, today's date,
+   his currency, and the instructions below. None of his saved entries, no names of goals or projects, no account name. A
+   project he names is looked up by the page, on the Mac. The programs run in an empty folder, with their tools, his own
+   settings and his projects left out. */
+const { execFile } = require("node:child_process");
+const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
 const ASK_MS = 60000;
 const ASK_TURNS = 16, ASK_LONG = 6000;      // how much of the chat goes along, and the longest one message may be
 
@@ -57,22 +60,93 @@ const turns = (list) => {
   while (t.length && t[0].role !== "user") t.shift();
   return t.length && t[t.length - 1].role === "user" ? t : null;
 };
-const askBody = (list, today, cur) => {
-  const messages = turns(list);
-  if (!messages || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return null;
-  return { model: ASK_MODEL, max_tokens: 8000, system: system(today, cur === "MYR" ? "MYR" : "IDR"), messages,
-           output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } } };
+// { system, text }: the instructions, and the chat as one text (neither program takes earlier answers any other way)
+const askPrompt = (list, today, cur) => {
+  const t = turns(list);
+  if (!t || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return null;
+  const last = t.pop().content;
+  return { system: system(today, cur === "MYR" ? "MYR" : "IDR"),
+           text: t.length ? `The chat so far:\n\n${t.map((m) => `${m.role === "user" ? "User" : "You"}: ${m.content}`).join("\n\n")}\n\nThe user's new message:\n\n${last}` : last };
 };
-// Claude's answer: { text } (the JSON, for the page to check), or { error: one of key, credit, busy, again }
-const askAnswer = (status, j) => {
-  const said = (j && j.error && j.error.message) || "";
-  if (status === 401 || status === 403) return { error: "key" };
-  if (status === 402 || /credit balance/i.test(said)) return { error: "credit" };
-  if (status === 429 || status >= 500) return { error: "busy" };
-  if (status !== 200 || !j || j.stop_reason !== "end_turn") return { error: "again" };
-  const b = (Array.isArray(j.content) ? j.content : []).filter((x) => x.type === "text").pop();
-  return b ? { text: b.text } : { error: "again" };
-};
-const askKeyOk = (k) => typeof k === "string" && /^sk-ant-(?!admin)[\w-]{20,300}$/.test(k.trim());
 
-module.exports = { ASK_URL, ASK_MS, SCHEMA, askBody, askAnswer, askKeyOk };
+// why there is no answer: out (signed out), limit (the plan's), offline, busy or again
+const askWhy = (status, said) => {
+  if (status === 401 || status === 403 || /not logged in|\/login|log ?in again|unauthori[sz]ed|authenticat|token.{0,40}(expired|revoked)/i.test(said)) return "out";
+  if (status === 429 || /usage limit|rate.?limit|hit your .{0,20}limit|limit reached/i.test(said)) return "limit";
+  if (/connection (failed|refused|error)|unable to connect|waiting for network|ENOTFOUND|ECONN|EAI_AGAIN|stream disconnected/i.test(said)) return "offline";
+  return status >= 500 || /overloaded|at capacity|high demand/i.test(said) ? "busy" : "again";
+};
+const json = (t) => { try { return JSON.parse(t); } catch (e) { return null; } };
+// what each program printed, as { text } (the JSON, for the page to check) or { error }
+const claudeAnswer = (out) => {
+  const j = json(out) || {};
+  return !j.is_error && j.structured_output ? { text: JSON.stringify(j.structured_output) } : { error: askWhy(j.api_error_status, String(j.result || "")) };
+};
+const gptAnswer = (out) => {
+  const ev = out.split("\n").map(json).filter(Boolean);
+  const said = ev.filter((e) => e.type === "item.completed" && e.item && e.item.type === "agent_message").pop();
+  if (said && ev.some((e) => e.type === "turn.completed")) return { text: said.item.text };
+  return { error: askWhy(0, ev.map((e) => (e.type === "turn.failed" ? e.error && e.error.message : e.type === "error" ? e.message : "") || "").join("\n")) };
+};
+
+/* ---- the programs ---- */
+const exe = process.platform === "win32" ? ".exe" : "";
+const GPT_IN = "ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
+// an app opened from the Dock is not told where a terminal looks, so the usual places are looked in first
+const DIRS = [path.join(os.homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", ...(process.env.PATH || "").split(path.delimiter)].filter((d) => path.isAbsolute(d));
+const askBin = (who) => [
+  ...(who === "chatgpt" ? [path.join("/Applications", GPT_IN), path.join(os.homedir(), "Applications", GPT_IN)] : []),
+  ...DIRS.map((d) => path.join(d, (who === "claude" ? "claude" : "codex") + exe)),
+].find((f) => fs.existsSync(f)) || null;
+// without any key or switch of theirs in the surroundings: a key there would be charged instead of the plan
+const askEnv = (env) => ({ ...Object.fromEntries(Object.entries(env).filter(([k]) => k === "CODEX_HOME" || k === "CLAUDE_CONFIG_DIR" || !/^(path$|ANTHROPIC_|OPENAI_|CLAUDE|CODEX_)/i.test(k))),
+  PATH: DIRS.join(path.delimiter), CLAUDE_CODE_MAX_RETRIES: "2" });
+// stop: what it prints when it would go on waiting for ever
+const run = (bin, args, { input = "", cwd = os.tmpdir(), ms = 15000, stop } = {}) => new Promise((res) => {
+  let hit = false;
+  const p = execFile(bin, args, { cwd, env: askEnv(process.env), timeout: ms, maxBuffer: 8 * 1024 * 1024, windowsHide: true },
+    (err, out, say) => res({ ok: !err, late: !!(err && err.killed) && !hit, out: String(out || ""), say: String(say || "") }));
+  p.stdin.on("error", () => { /* it ended before reading: its answer says why */ });
+  p.stdin.end(input);
+  if (stop) p.stdout.on("data", (d) => { if (!hit && stop.test(d)) { hit = true; p.kill(); } });
+});
+
+// is he signed in with a plan: { state: "in" | "out" | "none" (no such program), plan? }. A sign-in by API key counts as out
+const LOOK = {
+  claude: async (bin) => { const j = json((await run(bin, ["auth", "status"])).out); return j && j.loggedIn && j.authMethod === "claude.ai" ? { state: "in", plan: j.subscriptionType || "" } : { state: "out" }; },
+  chatgpt: async (bin) => { const r = await run(bin, ["login", "status"]); return { state: r.ok && /using ChatGPT/i.test(r.out + r.say) ? "in" : "out" }; },
+};
+const known = {};
+const askLook = async (who) => { const bin = askBin(who); return (known[who] = bin ? await LOOK[who](bin) : { state: "none" }); };
+const askReady = async () => { const [claude, chatgpt] = await Promise.all([askLook("claude"), askLook("chatgpt")]); return { claude, chatgpt }; };
+
+// Codex's own abilities, none of them wanted here. Naming one it doesn't know stops it, so it is asked which it has
+const GPT_OFF = ["shell_tool", "unified_exec", "apps", "plugins", "hooks", "browser_use", "computer_use", "image_generation", "in_app_browser", "multi_agent", "view_image", "goals"];
+const SEND = {
+  claude: async (bin, say, cwd) => {
+    const r = await run(bin, ["-p", "--model", "opus", "--effort", "low", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence",
+      "--system-prompt", say.system, "--json-schema", JSON.stringify(SCHEMA), "--output-format", "json"], { input: say.text, cwd, ms: ASK_MS });
+    return r.late ? { error: "busy" } : claudeAnswer(r.out);
+  },
+  chatgpt: async (bin, say, cwd) => {
+    const how = path.join(cwd, "how.txt"), shape = path.join(cwd, "shape.json");
+    fs.writeFileSync(how, say.system); fs.writeFileSync(shape, JSON.stringify(SCHEMA));
+    const has = new Set((await run(bin, ["features", "list"])).out.split("\n").map((l) => l.split(/\s/)[0]));
+    const set = [`model_instructions_file=${JSON.stringify(how)}`, 'approval_policy="never"', 'web_search="disabled"', 'model_reasoning_effort="low"', "project_doc_max_bytes=0"];
+    const r = await run(bin, ["exec", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "--sandbox", "read-only", ...set.flatMap((c) => ["-c", c]),
+      ...GPT_OFF.filter((f) => has.has(f)).flatMap((f) => ["--disable", f]), "--output-schema", shape, "--json", "-"], { input: say.text, cwd, ms: ASK_MS, stop: /waiting for network/ });
+    return r.late ? { error: "busy" } : gptAnswer(r.out);
+  },
+};
+const askSend = async (who, list, today, cur) => {
+  const say = askPrompt(list, today, cur);
+  if (!say || !Object.hasOwn(SEND, who)) return { error: "again" };
+  if (!known[who] || known[who].state !== "in") await askLook(who);
+  if (known[who].state !== "in") return { error: "out" };
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "flow-ask-"));
+  try { return await SEND[who](askBin(who), say, cwd); }
+  catch (e) { return { error: "again" }; }
+  finally { fs.rmSync(cwd, { recursive: true, force: true }); }
+};
+
+module.exports = { askPrompt, askEnv, claudeAnswer, gptAnswer, askReady, askSend };
